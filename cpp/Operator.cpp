@@ -7,7 +7,6 @@
 #include "ReportGenerator.h"
 #include <iostream>
 
-
 Operator::Operator(Monitor* m)
     : m_monitor(m)
 {
@@ -58,6 +57,8 @@ void Operator::runConsoleMenu()
                 if (s)
                 {
                     s->setTestValue(val);
+                    DataProvider* dp = DataProvider::getInstance();
+                    dp->addManualValue(val);
                     std::cout << "Значение установлено.\n";
                 }
             }
@@ -92,58 +93,50 @@ void Operator::runConsoleMenu()
         {
             generateReport("report.txt");
         }
-    }
-        while (choice != 0);
-    }
-    void Operator::loadSensorConfig(const std::string& path)
-    {
-        ConfigLoader loader;
-        std::vector<Sensor*> tempList;
-        bool ok = loader.loadFromFile(path, tempList);
-        if (ok)
-        {
-            for (Sensor* s : tempList)
-            {
-                m_monitor->addSensor(s);
-            }
-            std::cout << "Конфигурация датчиков загружена успешно.\n";
-        }
-    }
+    } while (choice != 0);
+}
 
-    void Operator::setDataSourceMode(bool simulationMode)
+void Operator::loadSensorConfig(const std::string& path)
+{
+    ConfigLoader loader;
+    std::vector<Sensor*> tempList;
+    bool ok = loader.loadFromFile(path, tempList);
+    if (ok)
     {
-        DataProvider* dp = DataProvider::getInstance();
-        dp->setSimMode(simulationMode);
-        if (!simulationMode)
+        for (Sensor* s : tempList)
         {
-            dp->openLogFile("log.txt");
+            m_monitor->addSensor(s);
         }
+        std::cout << "Конфигурация датчиков загружена успешно.\n";
     }
+}
 
-    void Operator::calcStatsForHistory()
+void Operator::setDataSourceMode(bool simulationMode)
+{
+    DataProvider* dp = DataProvider::getInstance();
+    dp->setSimMode(simulationMode);
+    if (!simulationMode)
     {
-        if (!m_monitor)
-        {
-            std::cout << "Ошибка: монитор не подключён.\n";
-            return;
-        }
-        StatCalculator calc;
-        auto history = m_monitor->getHistoryData();
-        StatResult res = calc.calculate(history);
-        std::cout << "==== Статистические показатели ====\n";
-        std::cout << "Минимум: " << res.minVal << "\n";
-        std::cout << "Максимум: " << res.maxVal << "\n";
-        std::cout << "Среднее значение: " << res.avgVal << "\n";
+        dp->openLogFile("log.txt");
     }
+}
 
-    void Operator::generateReport(const std::string& outFile)
-    {
-        if (!m_monitor)
-        {
-            std::cout << "Ошибка: монитор не подключён.\n";
-            return;
-        }
-        ReportGenerator rep;
-        auto history = m_monitor->getHistoryData();
-        rep.makeReport(history, outFile);
-    }
+void Operator::calcStatsForHistory()
+{
+    StatCalculator calc;
+    DataProvider* dp = DataProvider::getInstance();
+    auto history = dp->getHistory();
+    StatResult res = calc.calculate(history);
+    std::cout << "==== Статистические показатели ====\n";
+    std::cout << "Минимум: " << res.minVal << "\n";
+    std::cout << "Максимум: " << res.maxVal << "\n";
+    std::cout << "Среднее значение: " << res.avgVal << "\n";
+}
+
+void Operator::generateReport(const std::string& outFile)
+{
+    ReportGenerator rep;
+    DataProvider* dp = DataProvider::getInstance();
+    auto history = dp->getHistory();
+    rep.makeReport(history, outFile);
+}

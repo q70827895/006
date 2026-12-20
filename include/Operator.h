@@ -3,30 +3,30 @@
 
 class Monitor;
 class Sensor;
+class DataProvider;   // 新增前置声明
 
 #include <vector>
 #include <string>
+
 class Operator
 {
 private:
     Monitor* m_monitor;
     std::vector<Sensor*> m_sensorList;
+    DataProvider* m_dataProvider;  // 新增成员
 
 public:
-   //Operator(Monitor* mon, const std::vector<Sensor*>& list);
+    // 新构造：Monitor + DataProvider
+    Operator(Monitor* m);
+
     void runConsoleMenu();
-    // 4. 加载配置文件
     void loadSensorConfig(const std::string& path);
-    // 5. 切换数据源模式
     void setDataSourceMode(bool simulationMode);
-    // 6. 统计指标计算
     void calcStatsForHistory();
-    // 7. 导出报表
     void generateReport(const std::string& outFile);
-        Operator(Monitor* m);   // 这里才对
-        // 其他你 Operator 的函数
+
 private:
-        Monitor* monitorPtr;
+    Monitor* monitorPtr;
 };
 
 #endif

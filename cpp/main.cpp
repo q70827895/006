@@ -9,26 +9,32 @@
 #include "VibrationSensor.h"
 #include "DewPointSensor.h"
 #include "windows.h"
-#include"ConfigLoader.h"
+#include "ConfigLoader.h"
+#include "DataProvider.h"
+
 int main()
 {
     SetConsoleCP(65001);
     SetConsoleOutputCP(65001);
-    // Создаём монитор и наблюдателя
+
     Monitor* monitor = new Monitor();
     ConsoleNotifier* notifier = new ConsoleNotifier();
     monitor->addObserver(notifier);
 
-   
     std::vector<Sensor*> sensors;
     ConfigLoader loader;
-   
-   
+
+    // 获取数据提供器单例
+    //DataProvider* dp = DataProvider::getInstance();
+
+    // 把 monitor + DataProvider 传给 Operator
     Operator op(monitor);
     op.runConsoleMenu();
 
-    // Очистка памяти
-    for (auto* s : sensors) delete s;
+    // 释放传感器
+    for (auto* s : sensors)
+        delete s;
+
     delete monitor;
     delete notifier;
 

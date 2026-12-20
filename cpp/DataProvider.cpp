@@ -13,7 +13,8 @@ DataProvider::DataProvider()
 
 DataProvider::~DataProvider()
 {
-    if (logFile.is_open()) logFile.close();
+    if (logFile.is_open())
+        logFile.close();
 }
 
 DataProvider* DataProvider::getInstance()
@@ -34,7 +35,8 @@ void DataProvider::setSimMode(bool isSim)
 
 bool DataProvider::openLogFile(const std::string& path)
 {
-    if (logFile.is_open()) logFile.close();
+    if (logFile.is_open())
+        logFile.close();
     logFile.open(path);
     if (!logFile.is_open())
     {
@@ -46,16 +48,36 @@ bool DataProvider::openLogFile(const std::string& path)
 
 double DataProvider::getNextValue()
 {
+    double val;
     if (simulationMode)
     {
-        // 随机 0~100
-        return (rand() % 1000) / 10.0;
+        val = (rand() % 1000) / 10.0;
     }
     else
     {
-        double val;
-        if (logFile >> val)
-            return val;
-        return -1;
+        if (!(logFile >> val))
+        {
+            return -1;
+        }
     }
+    // 拿到的值自动存入历史
+    history.push_back(val);
+    return val;
+}
+
+void DataProvider::addManualValue(double val)
+{
+    history.push_back(val);
+    std::cout << "Ручное значение сохранено в историю: " << val << "\n";
+}
+
+const std::vector<double>& DataProvider::getHistory() const
+{
+    return history;
+}
+
+void DataProvider::clearHistory()
+{
+    history.clear();
+    std::cout << "История измерений очищена\n";
 }
