@@ -1,0 +1,61 @@
+﻿#include "DataProvider.h"
+#include <cstdlib>
+#include <ctime>
+#include <iostream>
+
+DataProvider* DataProvider::instance = nullptr;
+
+DataProvider::DataProvider()
+    : simulationMode(true)
+{
+    srand((unsigned)time(nullptr));
+}
+
+DataProvider::~DataProvider()
+{
+    if (logFile.is_open()) logFile.close();
+}
+
+DataProvider* DataProvider::getInstance()
+{
+    if (!instance)
+        instance = new DataProvider();
+    return instance;
+}
+
+void DataProvider::setSimMode(bool isSim)
+{
+    simulationMode = isSim;
+    if (simulationMode)
+        std::cout << "Активен режим случайной симуляции\n";
+    else
+        std::cout << "Активен режим чтения из журнала\n";
+}
+
+bool DataProvider::openLogFile(const std::string& path)
+{
+    if (logFile.is_open()) logFile.close();
+    logFile.open(path);
+    if (!logFile.is_open())
+    {
+        std::cout << "Ошибка открытия журнала\n";
+        return false;
+    }
+    return true;
+}
+
+double DataProvider::getNextValue()
+{
+    if (simulationMode)
+    {
+        // 随机 0~100
+        return (rand() % 1000) / 10.0;
+    }
+    else
+    {
+        double val;
+        if (logFile >> val)
+            return val;
+        return -1;
+    }
+}
