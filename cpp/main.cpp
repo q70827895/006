@@ -11,6 +11,7 @@
 #include "windows.h"
 #include "ConfigLoader.h"
 #include "DataProvider.h"
+#include "Logger.h"
 
 int main()
 {
@@ -19,7 +20,10 @@ int main()
 
     Monitor* monitor = new Monitor();
     ConsoleNotifier* notifier = new ConsoleNotifier();
+    Logger* logger = new Logger("events.log"); // журнал событий и измерений
+
     monitor->addObserver(notifier);
+    monitor->addEventSubscriber(logger);
 
     std::vector<Sensor*> sensors;
     ConfigLoader loader;
@@ -37,6 +41,7 @@ int main()
 
     delete monitor;
     delete notifier;
+    delete logger;
 
     return 0;
 }

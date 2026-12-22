@@ -1,33 +1,80 @@
-﻿#ifndef MONITOR_H
+﻿/**
+ * @file Monitor.h
+ * @brief Монитор: опрос датчиков, проверка порогов и рассылка событий.
+ */
+#ifndef MONITOR_H
 #define MONITOR_H
 #include <string>
 #include <vector>
 
 class Sensor;
 class Observer;
+class Subscriber;
 
+/**
+ * @brief Ядро системы мониторинга.
+ *
+ * Хранит список датчиков, наблюдателей (аварийные уведомления, паттерн
+ * Observer) и подписчиков на события (журнал). Метод checkAllSensor()
+ * получает значения из DataProvider и проверяет пороги.
+ */
 class Monitor
 {
 private:
-    std::vector<Sensor*> sensorList;
-    std::vector<Observer*> observers;
+    std::vector<Sensor*> sensorList;            ///< Датчики установки
+    std::vector<Observer*> observers;           ///< Наблюдатели аварий (экран и т.п.)
+    std::vector<Subscriber*> eventSubscribers;  ///< Подписчики на события (журнал и др.)
+    std::vector<double> m_history;              ///< (резерв) история измерений
 
 public:
     Monitor();
+
+    /**
+     * @brief Добавить датчик в список монитора.
+     * @param s Датчик (владение не передаётся)
+     */
     void addSensor(Sensor* s);
+
+    /**
+     * @brief Зарегистрировать наблюдателя аварийных событий.
+     * @param obs Наблюдатель
+     */
     void addObserver(Observer* obs);
+
+    /**
+     * @brief Зарегистрировать подписчика на текстовые события (журнал).
+     * @param sub Подписчик (например, Logger)
+     */
+    void addEventSubscriber(Subscriber* sub);
+
+    /**
+     * @brief Запустить проверку порогов по всем датчикам.
+     *
+     * В режимах SIMULATION и LOG_FILE значения берутся из DataProvider,
+     * в режиме MANUAL используются значения, заданные через меню оператора.
+     * Результат по каждому датчику выводится в консоль и в журнал.
+     * При выходе за порог уведомляются наблюдатели (onAlarm).
+     */
     void checkAllSensor();
 
+    /**
+     * @brief Отправить текстовое событие всем подписчикам.
+     * @param message Текст события
+     */
+    void logEvent(const std::string& message);
+
+    /// @return Количество датчиков
     int getSensorCount() const;
+
+    /**
+     * @brief Получить датчик по индексу.
+     * @param idx Индекс датчика в списке
+     * @return Указатель на датчик или nullptr при неверном индексе
+     */
     Sensor* getSensorByIndex(int idx);
-public:
-    // ...你已有的函数
+
+    /// @return Копия (резервного) массива истории измерений
     std::vector<double> getHistoryData() const;
-
-private:
-    std::vector<double> m_history;   // 存放历史测量值
-    // 其他你原本的成员：传感器列表、观察者等
 };
-
 
 #endif

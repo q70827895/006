@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.16)
+cmake_minimum_required(VERSION 3.24)
 project(compressor_app)
 
 set(CMAKE_CXX_STANDARD 17)
@@ -9,11 +9,13 @@ if (MSVC)
     add_compile_options(/utf-8)
 endif()
 
-add_executable(compressor_app
-    cpp/main.cpp
+# Ядро приложения (всё, кроме main.cpp): используется и приложением, и тестами
+add_library(compressor_core STATIC
     cpp/ConfigLoader.cpp
     cpp/ConsoleNotifier.cpp
     cpp/DataProvider.cpp
+    cpp/DewPointSensor.cpp
+    cpp/FlowSensor.cpp
     cpp/Logger.cpp
     cpp/Monitor.cpp
     cpp/Operator.cpp
@@ -25,10 +27,15 @@ add_executable(compressor_app
     cpp/VibrationSensor.cpp
 )
 
-# 头文件目录
-target_include_directories(compressor_app PRIVATE
+target_include_directories(compressor_core PUBLIC
     ${PROJECT_SOURCE_DIR}/include
 )
+
+add_executable(compressor_app
+    cpp/main.cpp
+)
+
+target_link_libraries(compressor_app PRIVATE compressor_core)
 
 # 复制 sensor_config.txt 到二进制输出目录
 configure_file(
@@ -36,3 +43,35 @@ configure_file(
     "${CMAKE_BINARY_DIR}/sensor_config.txt"
     COPYONLY
 )
+
+# 复制示例日志文件 journal.txt 到二进制输出目录
+configure_file(
+    "${PROJECT_SOURCE_DIR}/journal.txt"
+    "${CMAKE_BINARY_DIR}/journal.txt"
+    COPYONLY
+)
+
+# Модульные тесты (GoogleTest)
+include(CTest)
+if (BUILD_TESTING)
+    add_subdirectory(tests)
+endif()
+
+# Документация Doxygen (цель "docs")
+find_package(Doxygen QUIET)
+if (NOT DOXYGEN_FOUND)
+    # Запасной поиск: Doxygen установлен в E:/Doxygen и не добавлен в PATH
+    find_program(DOXYGEN_EXECUTABLE NAMES doxygen
+        HINTS "E:/Doxygen" "$ENV{DOXYGEN_HOME}")
+endif()
+
+if (DOXYGEN_FOUND OR DOXYGEN_EXECUTABLE)
+    add_custom_target(docs
+        COMMAND "${DOXYGEN_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/Doxyfile"
+        WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+        COMMENT "Генерация документации Doxygen в каталог docs/html"
+        VERBATIM
+    )
+else()
+    message(STATUS "Doxygen не найден — цель docs недоступна (установите doxygen)")
+endif()

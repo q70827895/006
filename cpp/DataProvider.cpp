@@ -6,7 +6,7 @@
 DataProvider* DataProvider::instance = nullptr;
 
 DataProvider::DataProvider()
-    : simulationMode(true)
+    : source(DataSource::SIMULATION)
 {
     srand((unsigned)time(nullptr));
 }
@@ -24,10 +24,35 @@ DataProvider* DataProvider::getInstance()
     return instance;
 }
 
+void DataProvider::setSource(DataSource src)
+{
+    source = src;
+    std::cout << "Источник измерений: " << getSourceName() << "\n";
+}
+
+DataSource DataProvider::getSource() const
+{
+    return source;
+}
+
+std::string DataProvider::getSourceName() const
+{
+    switch (source)
+    {
+    case DataSource::SIMULATION:
+        return "симуляция (случайные значения)";
+    case DataSource::MANUAL:
+        return "ручной ввод (меню, пункт 2)";
+    case DataSource::LOG_FILE:
+        return "файл журнала";
+    }
+    return "неизвестно";
+}
+
 void DataProvider::setSimMode(bool isSim)
 {
-    simulationMode = isSim;
-    if (simulationMode)
+    source = isSim ? DataSource::SIMULATION : DataSource::LOG_FILE;
+    if (isSim)
         std::cout << "Активен режим случайной симуляции\n";
     else
         std::cout << "Активен режим чтения из журнала\n";
@@ -37,6 +62,7 @@ bool DataProvider::openLogFile(const std::string& path)
 {
     if (logFile.is_open())
         logFile.close();
+    logFile.clear();
     logFile.open(path);
     if (!logFile.is_open())
     {
@@ -46,23 +72,45 @@ bool DataProvider::openLogFile(const std::string& path)
     return true;
 }
 
+void DataProvider::closeLogFile()
+{
+    if (logFile.is_open())
+        logFile.close();
+    logFile.clear();
+}
+
+bool DataProvider::tryGetNextValue(double& out)
+{
+    if (source == DataSource::SIMULATION)
+    {
+        // Случайное значение в диапазоне 0.0 ... 99.9
+        out = (rand() % 1000) / 10.0;
+        history.push_back(out);
+        return true;
+    }
+
+    if (source == DataSource::LOG_FILE)
+    {
+        if (!logFile.is_open())
+            return false;
+        double val;
+        if (!(logFile >> val))
+            return false;
+        out = val;
+        history.push_back(out);
+        return true;
+    }
+
+    // MANUAL: значение берётся из датчика (задано через пункт меню 2)
+    return false;
+}
+
 double DataProvider::getNextValue()
 {
-    double val;
-    if (simulationMode)
-    {
-        val = (rand() % 1000) / 10.0;
-    }
-    else
-    {
-        if (!(logFile >> val))
-        {
-            return -1;
-        }
-    }
-    // 拿到的值自动存入历史
-    history.push_back(val);
-    return val;
+    double val = 0.0;
+    if (tryGetNextValue(val))
+        return val;
+    return -1;
 }
 
 void DataProvider::addManualValue(double val)

@@ -22,7 +22,7 @@ void Operator::runConsoleMenu()
         std::cout << "2 - Задать тестовое значение датчику\n";
         std::cout << "3 - Проверить пороги (запуск монитора)\n";
         std::cout << "4 - Загрузить конфигурацию датчиков\n";
-        std::cout << "5 - Выбрать источник измерений (симуляция / файл журнала)\n";
+        std::cout << "5 - Выбрать источник измерений (симуляция / ручной ввод / журнал)\n";
         std::cout << "6 - Рассчитать производные показатели\n";
         std::cout << "7 - Сформировать отчёт\n";
         std::cout << "0 - Выход\n";
@@ -81,9 +81,12 @@ void Operator::runConsoleMenu()
         else if (choice == 5)
         {
             int m;
-            std::cout << "1 - Симуляция, 2 - Чтение журнала: ";
+            std::cout << "1 - Симуляция (случайные значения)\n";
+            std::cout << "2 - Ручной ввод (значения из пункта 2)\n";
+            std::cout << "3 - Чтение из файла журнала (journal.txt)\n";
+            std::cout << "Выберите источник: ";
             std::cin >> m;
-            setDataSourceMode(m == 1);
+            setDataSourceMode(m);
         }
         else if (choice == 6)
         {
@@ -111,13 +114,29 @@ void Operator::loadSensorConfig(const std::string& path)
     }
 }
 
-void Operator::setDataSourceMode(bool simulationMode)
+void Operator::setDataSourceMode(int mode)
 {
     DataProvider* dp = DataProvider::getInstance();
-    dp->setSimMode(simulationMode);
-    if (!simulationMode)
+    if (mode == 1)
     {
-        dp->openLogFile("log.txt");
+        dp->setSource(DataSource::SIMULATION);
+    }
+    else if (mode == 2)
+    {
+        dp->setSource(DataSource::MANUAL);
+    }
+    else if (mode == 3)
+    {
+        dp->setSource(DataSource::LOG_FILE);
+        if (!dp->openLogFile("journal.txt"))
+        {
+            std::cout << "Предупреждение: файл journal.txt не открыт. "
+                         "Создайте файл со значениями (одно число в строке).\n";
+        }
+    }
+    else
+    {
+        std::cout << "Ошибка: неверный выбор источника.\n";
     }
 }
 
