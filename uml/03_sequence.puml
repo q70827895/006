@@ -1,0 +1,57 @@
+@startuml 03_sequence
+skinparam shadowing false
+autonumber "<b>[00]"
+
+actor "Оператор" as User
+participant "Operator\n(консольное меню)" as Op
+participant "Monitor" as Mon
+participant "DataProvider\n(Singleton)" as DP
+participant "Sensor" as S
+participant "ConsoleNotifier\n(Observer)" as CN
+participant "Logger\n(Subscriber, events.log)" as Log
+
+User -> Op : пункт 3 — «Проверить пороги»
+Op -> Mon : checkAllSensor()
+activate Mon
+
+alt sensorList пуст
+  Mon --> User : «Нет датчиков. Загрузите конфигурацию (пункт 4)»
+end
+
+Mon -> DP : getSourceName()
+DP --> Mon : "симуляция" / "ручной ввод" / "файл журнала"
+Mon -> Log : logEvent("=== Проверка порогов запущена, источник: ... ===")
+
+loop для каждого Sensor* s из sensorList
+  alt getSource() != DataSource::MANUAL
+    Mon -> DP : tryGetNextValue(nextVal)
+    alt true — значение получено
+      DP -> DP : history.push_back(nextVal)
+      DP --> Mon : true, nextVal
+      Mon -> S : setTestValue(nextVal)
+    else false — журнал пуст или закончился
+      DP --> Mon : false
+      Mon -> Log : logEvent("... проверка остановлена ...")
+      Mon --> User : сообщение об остановке
+      note right of Mon : return — выход из checkAllSensor()
+    end
+  else MANUAL — ручной ввод
+    note right of Mon : value уже задано через пункт 2\n(s->setTestValue(val))
+  end
+
+  Mon -> S : isOverLimit()
+  S --> Mon : bool alarm
+
+  alt alarm == true — АВАРИЯ
+    Mon -> Log : logEvent("Датчик: ... | Состояние: АВАРИЯ")
+    Mon -> CN : onAlarm(s)
+    CN --> User : «!!! ALARM !!! ...»
+  else alarm == false — НОРМА
+    Mon -> Log : logEvent("Датчик: ... | Состояние: НОРМА")
+  end
+end
+
+Mon -> Log : logEvent("=== Проверка завершена ===")
+Mon --> Op : проверка завершена
+deactivate Mon
+@enduml

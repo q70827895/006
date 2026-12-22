@@ -1,0 +1,168 @@
+@startuml 02_class
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+hide circle
+hide empty members
+
+class Sensor {
+  # name : std::string
+  # value : double
+  # lowerThreshold : double
+  # upperThreshold : double
+  + Sensor(name_ : std::string, low : double, high : double)
+  + setTestValue(v : double) : void
+  + getValue() : double
+  + getName() : std::string
+  + getLower() : double
+  + getUpper() : double
+  + isOverLimit() : bool
+  + getLowerThreshold() : double
+  + getUpperThreshold() : double
+}
+
+class TempSensor
+class FlowSensor
+class DewPointSensor
+
+class PressureSensor {
+  + PressureSensor(name_ : std::string, low : double, high : double)
+  + setTestValue(v : double) : void
+  + getValue() : double
+  + isOverLimit() : bool
+}
+class VibrationSensor
+
+class Observer <<interface>> {
+  + onAlarm(s : Sensor*) : void
+}
+
+class ConsoleNotifier {
+  + onAlarm(s : Sensor*) : void
+}
+
+class Subscriber <<interface>> {
+  + update(message : const std::string&) : void
+}
+
+class Logger {
+  - m_file : std::ofstream
+  + Logger(fileName : const std::string&)
+  + ~Logger()
+  + update(message : const std::string&) : void
+}
+
+enum DataSource {
+  SIMULATION
+  MANUAL
+  LOG_FILE
+}
+
+class DataProvider <<Singleton>> {
+  - {static} instance : DataProvider*
+  - source : DataSource
+  - logFile : std::ifstream
+  - history : std::vector<double>
+  - DataProvider()
+  + ~DataProvider()
+  + {static} getInstance() : DataProvider*
+  + setSource(src : DataSource) : void
+  + getSource() : DataSource
+  + getSourceName() : std::string
+  + setSimMode(isSim : bool) : void
+  + openLogFile(path : const std::string&) : bool
+  + closeLogFile() : void
+  + tryGetNextValue(out : double&) : bool
+  + getNextValue() : double
+  + addManualValue(val : double) : void
+  + getHistory() : const std::vector<double>&
+  + clearHistory() : void
+}
+
+class Monitor {
+  - sensorList : std::vector<Sensor*>
+  - observers : std::vector<Observer*>
+  - eventSubscribers : std::vector<Subscriber*>
+  - m_history : std::vector<double>
+  + Monitor()
+  + addSensor(s : Sensor*) : void
+  + addObserver(obs : Observer*) : void
+  + addEventSubscriber(sub : Subscriber*) : void
+  + checkAllSensor() : void
+  + logEvent(message : const std::string&) : void
+  + getSensorCount() : int
+  + getSensorByIndex(idx : int) : Sensor*
+  + getHistoryData() : std::vector<double>
+}
+
+class ConfigLoader {
+  + loadFromFile(filePath : const std::string&, sensorList : std::vector<Sensor*>&) : bool
+}
+
+class StatResult {
+  + minVal : double
+  + maxVal : double
+  + avgVal : double
+}
+
+class StatCalculator {
+  + calculate(history : const std::vector<double>&) : StatResult
+}
+
+class ReportGenerator {
+  + makeReport(history : const std::vector<double>&, outPath : const std::string&) : bool
+}
+
+class Operator {
+  - m_monitor : Monitor*
+  - m_sensorList : std::vector<Sensor*>
+  - m_dataProvider : DataProvider*
+  - monitorPtr : Monitor*
+  + Operator(m : Monitor*)
+  + runConsoleMenu() : void
+  + loadSensorConfig(path : const std::string&) : void
+  + setDataSourceMode(mode : int) : void
+  + calcStatsForHistory() : void
+  + generateReport(outFile : const std::string&) : void
+}
+
+Sensor <|-- TempSensor
+Sensor <|-- PressureSensor
+Sensor <|-- FlowSensor
+Sensor <|-- VibrationSensor
+Sensor <|-- DewPointSensor
+
+Observer <|.. ConsoleNotifier
+Subscriber <|.. Logger
+
+Monitor "1" o--> "*" Sensor : sensorList
+Monitor "1" o--> "*" Observer : observers
+Monitor "1" o--> "*" Subscriber : eventSubscribers
+Monitor ..> DataProvider : получает значения
+Monitor ..> ConsoleNotifier : onAlarm(s)
+Monitor ..> Logger : logEvent()
+
+Operator --> Monitor : m_monitor
+Operator ..> ConfigLoader : loadSensorConfig()
+Operator ..> DataProvider : getInstance()
+Operator ..> StatCalculator : calculate()
+Operator ..> ReportGenerator : makeReport()
+
+ConfigLoader ..> Sensor : <<create>>
+ReportGenerator ..> StatCalculator : использует
+DataProvider ..> DataSource
+
+note bottom of DataProvider
+  Singleton: getInstance()
+  Хранит историю измерений (history)
+end note
+
+note bottom of Observer
+  Паттерн Observer:
+  аварийные уведомления (onAlarm)
+end note
+
+note right of Logger
+  Subscriber: запись событий
+  в events.log с отметкой времени
+end note
+@enduml

@@ -1,0 +1,42 @@
+@startuml 06_component
+skinparam shadowing false
+skinparam componentStyle rectangle
+
+package "compressor_app (compressor_app.exe)" {
+  component "main.cpp" as Main
+  component "Operator" as Op
+  component "Monitor" as Mon
+  component "ConfigLoader" as CL
+  component "Sensor\n(Temp / Pressure / Flow /\nVibration / DewPoint)" as Sens
+  component "DataProvider\n<<Singleton>>" as DP
+  component "StatCalculator" as SC
+  component "ReportGenerator" as RG
+  component "Logger\n<<Subscriber>>" as Log
+  component "ConsoleNotifier\n<<Observer>>" as CN
+}
+
+file "sensor_config.txt" as CFG
+file "journal.txt" as JNL
+file "events.log" as EVL
+file "report.txt" as REP
+
+Main --> Op
+Main --> Mon
+Main --> CN
+Main --> Log
+Op --> Mon
+Op --> CL
+Op --> DP
+Op --> SC
+Op --> RG
+Mon --> Sens
+Mon --> DP
+Mon ..> CN : Observer::onAlarm
+Mon ..> Log : Subscriber::update
+CL ..> Sens : new Sensor(...)
+RG --> SC
+DP --> JNL : чтение (LOG_FILE)
+Log --> EVL : дозапись
+CL --> CFG : чтение
+RG --> REP : запись
+@enduml

@@ -1,0 +1,32 @@
+@startuml 05_activity
+skinparam shadowing false
+
+start
+:main(): SetConsoleCP(65001),\nSetConsoleOutputCP(65001);
+:Monitor* monitor = new Monitor()\nConsoleNotifier* notifier = new ConsoleNotifier()\nLogger* logger = new Logger("events.log");
+:monitor->addObserver(notifier)\nmonitor->addEventSubscriber(logger);
+:Operator op(monitor);\nop.runConsoleMenu();
+repeat
+  :вывод меню (пункты 1–7, 0)\nstd::cin >> choice;
+  switch (choice)
+  case ( 1 )
+    :показать все датчики\n(getSensorCount / getSensorByIndex);
+  case ( 2 )
+    :ввести номер датчика и значение\ns->setTestValue(val)\nDataProvider::addManualValue(val);
+  case ( 3 )
+    :m_monitor->checkAllSensor()\n(проверка порогов);
+  case ( 4 )
+    :loadSensorConfig("sensor_config.txt")\nConfigLoader::loadFromFile(...);
+  case ( 5 )
+    :setDataSourceMode(mode)\n1 — симуляция, 2 — ручной ввод,\n3 — чтение journal.txt;
+  case ( 6 )
+    :StatCalculator::calculate(history)\nвывод min / max / avg;
+  case ( 7 )
+    :ReportGenerator::makeReport(history, "report.txt");
+  case ( 0 )
+    :выход из меню;
+  endswitch
+repeat while (choice != 0) is (да)
+:delete monitor; delete notifier; delete logger;
+stop
+@enduml

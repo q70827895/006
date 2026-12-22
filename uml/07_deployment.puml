@@ -1,0 +1,33 @@
+@startuml 07_deployment
+skinparam shadowing false
+
+node "Рабочая станция разработчика\nWindows x64" as WS {
+  node "Среда сборки" as Build {
+    artifact "CMake 3.24+\nNinja + MSVC (/utf-8)" as CMake
+  }
+  node "out/build/x64-debug\n(каталог сборки)" as Out {
+    artifact "compressor_app.exe" as App
+    artifact "compressor_tests.exe\n(GoogleTest, 33 теста)" as Tests
+    artifact "sensor_config.txt" as Cfg
+    artifact "journal.txt" as Jnl
+    artifact "events.log" as Evt
+    artifact "report.txt" as Rep
+  }
+  node "Doxygen\nE:/Doxygen" as Dox {
+    artifact "docs/html\n(index.html, ...)" as Html
+  }
+}
+
+cloud "GitHub\nhttps://github.com/q70827895/006.git" as GH {
+  artifact "Репозиторий: cpp/, include/,\ntests/, uml/, Doxyfile,\nCMakeLists.txt" as Repo
+}
+
+CMake --> App : сборка
+CMake --> Tests : сборка
+App --> Cfg : чтение
+App --> Jnl : чтение
+App --> Evt : запись (Logger)
+App --> Rep : запись (ReportGenerator)
+Dox --> Html : doxygen Doxyfile
+WS --> GH : git push / pull
+@enduml

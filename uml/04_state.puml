@@ -1,0 +1,24 @@
+@startuml 04_state
+hide empty description
+skinparam shadowing false
+
+state "НОРМА\nisOverLimit() == false" as Normal
+state "АВАРИЯ (выход за порог)\nisOverLimit() == true" as Alarm
+
+[*] --> Normal : начальное состояние\n(value = 0)
+Normal --> Alarm : setTestValue(v)\n[v < lowerThreshold или v > upperThreshold]
+Alarm --> Normal : setTestValue(v)\n[lowerThreshold <= v <= upperThreshold]
+
+note right of Alarm
+  Действия монитора при АВАРИИ
+  в Monitor::checkAllSensor():
+    Logger::update(...)      → events.log
+    ConsoleNotifier::onAlarm → консоль
+end note
+
+note bottom of Normal
+  В текущей реализации датчик имеет два состояния
+  (норма / авария). Промежуточный уровень
+  «предупреждение» не предусмотрен.
+end note
+@enduml
