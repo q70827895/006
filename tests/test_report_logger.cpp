@@ -60,6 +60,38 @@ TEST(ReportGeneratorTest, InvalidOutputPathReturnsFalse)
     EXPECT_FALSE(gen.makeReport({1.0}, fs::temp_directory_path().string()));
 }
 
+TEST(ReportGeneratorTest, FullReportContainsDerivedIndicatorsAndEvents)
+{
+    fs::path out = fs::temp_directory_path() / "compressor_test_full_report.txt";
+    fs::remove(out);
+
+    std::vector<MeasurementRecord> records = {
+        {"Расход", "м³/мин", 10.0, 100},
+        {"Расход", "м³/мин", 20.0, 101},
+        {"Давление", "МПа", 0.7, 100},
+        {"Давление", "МПа", 0.7, 101},
+    };
+    std::vector<std::string> events = {
+        "Датчик: Вибрация | Состояние: ПРЕДУПРЕЖДЕНИЕ",
+        "Датчик: Температура | Состояние: АВАРИЯ",
+    };
+
+    ReportGenerator gen;
+    ASSERT_TRUE(gen.makeReport(records, events, out.string(), 1.0, 60.0));
+
+    std::string text = readWholeFile(out);
+    EXPECT_NE(text.find("ОТЧЁТ ПО КОМПРЕССОРНОЙ СТАНЦИИ"), std::string::npos);
+    EXPECT_NE(text.find("Средняя производительность: 15.00 м³/мин"), std::string::npos);
+    EXPECT_NE(text.find("Выработка сжатого воздуха"), std::string::npos);
+    EXPECT_NE(text.find("Наработка: 0.03 ч"), std::string::npos);
+    EXPECT_NE(text.find("Энергоёмкость"), std::string::npos);
+    EXPECT_NE(text.find("СОБЫТИЯ ПО КОМПРЕССОРУ"), std::string::npos);
+    EXPECT_NE(text.find("ПРЕДУПРЕЖДЕНИЕ"), std::string::npos);
+    EXPECT_NE(text.find("АВАРИЯ"), std::string::npos);
+
+    fs::remove(out);
+}
+
 TEST(LoggerTest, WritesTimestampedMessagesToFile)
 {
     fs::path f = fs::temp_directory_path() / "compressor_test_events.log";

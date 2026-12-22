@@ -1,5 +1,6 @@
 ﻿#include "Monitor.h"
 #include "Sensor.h"
+#include "SensorState.h"
 #include "Obsever.h"
 #include "Subscriber.h"
 #include "DataProvider.h"
@@ -12,12 +13,14 @@ Monitor::Monitor()
 
 void Monitor::addSensor(Sensor* s)
 {
-    sensorList.push_back(s);
+    if (s)
+        sensorList.push_back(s);
 }
 
 void Monitor::addObserver(Observer* obs)
 {
-    observers.push_back(obs);
+    if (obs)
+        observers.push_back(obs);
 }
 
 void Monitor::addEventSubscriber(Subscriber* sub)
@@ -28,6 +31,7 @@ void Monitor::addEventSubscriber(Subscriber* sub)
 
 void Monitor::logEvent(const std::string& message)
 {
+    m_events.push_back(message);
     for (Subscriber* sub : eventSubscribers)
         sub->update(message);
 }
@@ -66,26 +70,30 @@ void Monitor::checkAllSensor()
             }
             val = nextVal;
             s->setTestValue(val); // сохраняем измеренное значение в датчике
+            dp->addMeasurement(s->getName(), s->getUnit(), val);
         }
 
-        bool alarm = s->isOverLimit();
-
+        const SensorState& state = s->getState();
         std::ostringstream oss;
         oss << "Датчик: " << s->getName()
-            << " | Значение: " << val
+            << " | Значение: " << val << " " << s->getUnit()
             << " | Диапазон: [" << s->getLower() << " ; " << s->getUpper() << "]"
-            << " | Состояние: " << (alarm ? "АВАРИЯ (выход за порог)" : "НОРМА");
+            << " | Состояние: " << state.name();
 
         std::cout << oss.str() << "\n";
         logEvent(oss.str());
 
-        if (alarm)
+        if (state.level() == AlarmLevel::WARNING)
+        {
+            std::cout << ">>> Предупреждение!" << std::endl;
+            for (Observer* obs : observers)
+                state.notify(obs, s);
+        }
+        else if (state.level() == AlarmLevel::ALARM)
         {
             std::cout << ">>> Срабатывает тревога!" << std::endl;
             for (Observer* obs : observers)
-            {
-                obs->onAlarm(s);
-            }
+                state.notify(obs, s);
         }
     }
 
@@ -108,4 +116,9 @@ int Monitor::getSensorCount() const
 std::vector<double> Monitor::getHistoryData() const
 {
     return m_history;
+}
+
+const std::vector<std::string>& Monitor::getEvents() const
+{
+    return m_events;
 }

@@ -24,6 +24,7 @@ install_manifest.txt
 
 # 其他临时文件
 *.log
+report.txt
 
 # Doxygen 生成产物（HTML 可本地重新生成）
 docs/

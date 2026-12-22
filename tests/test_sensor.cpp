@@ -5,6 +5,7 @@
 #include "FlowSensor.h"
 #include "VibrationSensor.h"
 #include "DewPointSensor.h"
+#include "SensorFactory.h"
 
 TEST(SensorTest, DefaultStateAndAccessors)
 {
@@ -73,4 +74,48 @@ TEST(SensorTest, SubclassesUseConfiguredNameAndThresholds)
     EXPECT_DOUBLE_EQ(v.getValue(), 3.5);
     v.setTestValue(8.0);
     EXPECT_TRUE(v.isOverLimit());
+}
+
+TEST(SensorTest, FourThresholdsProduceThreeStates)
+{
+    PressureSensor p("Давление", 0.5, 0.6, 0.8, 0.9, "МПа");
+    EXPECT_EQ(p.getUnit(), "МПа");
+    EXPECT_DOUBLE_EQ(p.getLowerAlarm(), 0.5);
+    EXPECT_DOUBLE_EQ(p.getLowerWarning(), 0.6);
+    EXPECT_DOUBLE_EQ(p.getUpperWarning(), 0.8);
+    EXPECT_DOUBLE_EQ(p.getUpperAlarm(), 0.9);
+
+    p.setTestValue(0.7);
+    EXPECT_EQ(p.evaluateState(), AlarmLevel::NORMAL);
+    EXPECT_FALSE(p.isWarning());
+    EXPECT_FALSE(p.isOverLimit());
+
+    p.setTestValue(0.55);
+    EXPECT_EQ(p.evaluateState(), AlarmLevel::WARNING);
+    EXPECT_TRUE(p.isWarning());
+    EXPECT_FALSE(p.isOverLimit());
+    EXPECT_EQ(p.getState().name(), "ПРЕДУПРЕЖДЕНИЕ");
+
+    p.setTestValue(0.45);
+    EXPECT_EQ(p.evaluateState(), AlarmLevel::ALARM);
+    EXPECT_TRUE(p.isOverLimit());
+    EXPECT_EQ(p.getState().name(), "АВАРИЯ");
+
+    p.setTestValue(0.85);
+    EXPECT_EQ(p.evaluateState(), AlarmLevel::WARNING);
+    p.setTestValue(0.95);
+    EXPECT_EQ(p.evaluateState(), AlarmLevel::ALARM);
+}
+
+TEST(SensorFactoryTest, CreatesKnownSensorsAndRejectsUnknown)
+{
+    SensorThresholds t{0.5, 0.6, 0.8, 0.9};
+    Sensor* p = SensorFactory::create("Давление", t, "МПа");
+    ASSERT_NE(p, nullptr);
+    EXPECT_NE(dynamic_cast<PressureSensor*>(p), nullptr);
+    EXPECT_EQ(p->getUnit(), "МПа");
+    delete p;
+
+    Sensor* unknown = SensorFactory::create("Неизвестный", t, "");
+    EXPECT_EQ(unknown, nullptr);
 }

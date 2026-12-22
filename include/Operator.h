@@ -7,10 +7,10 @@
 
 class Monitor;
 class Sensor;
-class DataProvider;   // предварительное объявление
+class DataProvider;
 
-#include <vector>
 #include <string>
+#include <vector>
 
 /**
  * @brief Меню оператора: загрузка конфигурации, ввод значений, проверка
@@ -21,7 +21,11 @@ class Operator
 private:
     Monitor* m_monitor;                   ///< Монитор установки
     std::vector<Sensor*> m_sensorList;    ///< (резерв)
-    DataProvider* m_dataProvider;         ///< (резерв)
+    DataProvider* m_dataProvider;         ///< Источник измерений (Singleton)
+    double m_intervalMinutes;             ///< Шаг дискретизации для расчётов
+    double m_periodMinutes;               ///< Глубина периода (0 — вся история)
+
+    void promptAnalysisWindow();
 
 public:
     /**
@@ -45,11 +49,11 @@ public:
      */
     void setDataSourceMode(int mode);
 
-    /// @brief Рассчитать и вывести статистику по истории измерений
+    /// @brief Рассчитать и вывести производные показатели за период
     void calcStatsForHistory();
 
     /**
-     * @brief Сформировать отчёт по истории измерений.
+     * @brief Сформировать полный отчёт за период.
      * @param outFile Путь к файлу отчёта
      */
     void generateReport(const std::string& outFile);

@@ -1,6 +1,6 @@
 ﻿/**
  * @file ConsoleNotifier.h
- * @brief Наблюдатель (Observer), выводящий аварийные сообщения в консоль.
+ * @brief Наблюдатель (Observer), выводящий предупреждения/аварии в консоль.
  */
 #ifndef CONSOLENOTIFIER_H
 #define CONSOLENOTIFIER_H
@@ -11,20 +11,25 @@
 #include <string>
 
 /**
- * @brief Наблюдатель паттерна Observer: печать тревоги в консоль.
+ * @brief Наблюдатель паттерна Observer: печать тревоги или предупреждения.
  */
 class ConsoleNotifier : public Observer
 {
 public:
-    /**
-     * @brief Вывести в консоль аварийное сообщение по датчику.
-     * @param s Датчик, значение которого вышло за допустимый диапазон
-     */
+    /// @copydoc Observer::onAlarm
     void onAlarm(Sensor* s) override
     {
-        std::cout << "\n!!! ALARM !!! Sensor !!! " << s->getName()
-            << " | Value out of range. Current value = "
-            << s->getValue() << "\n";
+        std::cout << "\n!!! АВАРИЯ !!! " << s->getName()
+                  << " | значение вне аварийного диапазона: "
+                  << s->getValue() << " " << s->getUnit() << "\n";
+    }
+
+    /// @copydoc Observer::onWarning
+    void onWarning(Sensor* s) override
+    {
+        std::cout << "\n! ПРЕДУПРЕЖДЕНИЕ: " << s->getName()
+                  << " | значение " << s->getValue() << " " << s->getUnit()
+                  << " вышло за предупредительный порог\n";
     }
 };
 

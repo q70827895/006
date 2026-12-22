@@ -5,11 +5,57 @@
 #include "DataProvider.h"
 #include "StatCalculator.h"
 #include "ReportGenerator.h"
+#include <ctime>
 #include <iostream>
+#include <limits>
+
+namespace
+{
+constexpr double kCompressorPowerKw = 75.0;
+}
 
 Operator::Operator(Monitor* m)
-    : m_monitor(m)
+    : m_monitor(m),
+      m_dataProvider(DataProvider::getInstance()),
+      m_intervalMinutes(1.0),
+      m_periodMinutes(0.0),
+      monitorPtr(m)
 {
+}
+
+void Operator::promptAnalysisWindow()
+{
+    std::string line;
+
+    std::cout << "Шаг дискретизации, мин (по умолчанию 1): ";
+    std::getline(std::cin >> std::ws, line);
+    if (!line.empty())
+    {
+        try
+        {
+            double v = std::stod(line);
+            if (v > 0.0)
+                m_intervalMinutes = v;
+        }
+        catch (...)
+        {
+        }
+    }
+
+    std::cout << "Глубина периода, мин (0 — вся история): ";
+    std::getline(std::cin >> std::ws, line);
+    if (!line.empty())
+    {
+        try
+        {
+            double v = std::stod(line);
+            if (v >= 0.0)
+                m_periodMinutes = v;
+        }
+        catch (...)
+        {
+        }
+    }
 }
 
 void Operator::runConsoleMenu()
@@ -37,9 +83,11 @@ void Operator::runConsoleMenu()
                 Sensor* s = m_monitor->getSensorByIndex(i);
                 if (!s) continue;
                 std::cout << "Датчик: " << s->getName()
-                    << " | Значение: " << s->getValue()
-                    << " | Нижний порог: " << s->getLowerThreshold()
-                    << " | Верхний порог: " << s->getUpperThreshold() << "\n";
+                    << " | Значение: " << s->getValue() << " " << s->getUnit()
+                    << " | Предупреждение: [" << s->getLowerWarning()
+                    << " ; " << s->getUpperWarning() << "]"
+                    << " | Авария: [" << s->getLowerAlarm()
+                    << " ; " << s->getUpperAlarm() << "]\n";
             }
         }
         else if (choice == 2)
@@ -57,8 +105,7 @@ void Operator::runConsoleMenu()
                 if (s)
                 {
                     s->setTestValue(val);
-                    DataProvider* dp = DataProvider::getInstance();
-                    dp->addManualValue(val);
+                    m_dataProvider->addManualMeasurement(val, s->getName(), s->getUnit());
                     std::cout << "Значение установлено.\n";
                 }
             }
@@ -110,7 +157,8 @@ void Operator::loadSensorConfig(const std::string& path)
         {
             m_monitor->addSensor(s);
         }
-        std::cout << "Конфигурация датчиков загружена успешно.\n";
+        std::cout << "Конфигурация датчиков загружена успешно. Датчиков: "
+                  << tempList.size() << "\n";
     }
 }
 
@@ -142,20 +190,62 @@ void Operator::setDataSourceMode(int mode)
 
 void Operator::calcStatsForHistory()
 {
-    StatCalculator calc;
+    promptAnalysisWindow();
+
     DataProvider* dp = DataProvider::getInstance();
-    auto history = dp->getHistory();
-    StatResult res = calc.calculate(history);
-    std::cout << "==== Статистические показатели ====\n";
+    const auto& all = dp->getMeasurements();
+    const std::time_t now = std::time(nullptr);
+    const std::time_t from = (m_periodMinutes > 0.0)
+        ? now - static_cast<std::time_t>(m_periodMinutes * 60.0)
+        : 0;
+
+    StatCalculator calc;
+    DerivedStatResult res = calc.calculateDerived(
+        all, from, now, m_intervalMinutes, kCompressorPowerKw);
+
+    if (res.sampleCount == 0)
+    {
+        if (!dp->getHistory().empty())
+        {
+            // Совместимость: если структурированная история пуста, используем старую.
+            StatResult legacy = calc.calculate(dp->getHistory());
+            std::cout << "==== Статистические показатели ====\n";
+            std::cout << "Минимум: " << legacy.minVal << "\n";
+            std::cout << "Максимум: " << legacy.maxVal << "\n";
+            std::cout << "Среднее значение: " << legacy.avgVal << "\n";
+        }
+        else
+        {
+            std::cout << "Нет измерений за выбранный период. "
+                         "Сначала выполните проверку порогов (пункт 3) или задайте значения (пункт 2).\n";
+        }
+        return;
+    }
+
+    std::cout << "==== Производные показатели ====\n";
+    std::cout << "Измерений: " << res.sampleCount
+              << " | Циклов опроса: " << res.cycleCount << "\n";
     std::cout << "Минимум: " << res.minVal << "\n";
     std::cout << "Максимум: " << res.maxVal << "\n";
     std::cout << "Среднее значение: " << res.avgVal << "\n";
+    std::cout << "Средняя производительность: " << res.averageFlow << " м³/мин\n";
+    std::cout << "Выработка сжатого воздуха: " << res.integralFlow << " м³\n";
+    std::cout << "Наработка: " << res.runtimeHours << " ч\n";
+    std::cout << "Энергопотребление: " << res.energyKwh << " кВт·ч\n";
+    std::cout << "Энергоёмкость: " << res.energyIntensity << " кВт·ч/м³\n";
 }
 
 void Operator::generateReport(const std::string& outFile)
 {
-    ReportGenerator rep;
     DataProvider* dp = DataProvider::getInstance();
-    auto history = dp->getHistory();
-    rep.makeReport(history, outFile);
+    const std::time_t now = std::time(nullptr);
+    const std::time_t from = (m_periodMinutes > 0.0)
+        ? now - static_cast<std::time_t>(m_periodMinutes * 60.0)
+        : 0;
+
+    ReportGenerator rep;
+    const std::vector<std::string> emptyEvents;
+    const auto& events = m_monitor ? m_monitor->getEvents() : emptyEvents;
+    rep.makeReport(dp->getMeasurements(), events, outFile,
+                   m_intervalMinutes, kCompressorPowerKw, from, now);
 }
