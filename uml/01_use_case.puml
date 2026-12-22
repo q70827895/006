@@ -1,0 +1,39 @@
+@startuml 01_use_case
+skinparam shadowing false
+skinparam packageStyle rectangle
+left to right direction
+
+actor "Оператор" as User
+
+rectangle "compressor_app\nСистема регистрации и мониторинга параметров\n«Компрессорная станция» (вариант 6)" {
+  usecase "1. Показать все датчики" as UC1
+  usecase "2. Задать тестовое значение\nдатчику" as UC2
+  usecase "3. Проверить пороги\n(запуск монитора)" as UC3
+  usecase "4. Загрузить конфигурацию\nдатчиков" as UC4
+  usecase "5. Выбрать источник\nизмерений" as UC5
+  usecase "6. Рассчитать статистику\n(min / max / avg)" as UC6
+  usecase "7. Сформировать отчёт\n(report.txt)" as UC7
+}
+
+User --> UC1
+User --> UC2
+User --> UC3
+User --> UC4
+User --> UC5
+User --> UC6
+User --> UC7
+
+UC2 ..> UC5 : <<include>>\nручной режим (MANUAL)
+UC3 ..> UC5 : <<include>>\nиспользуется выбранный источник
+
+note right of UC5
+  1 — симуляция (случайные значения)
+  2 — ручной ввод (значения из п.2)
+  3 — файл журнала journal.txt
+end note
+
+note bottom of UC4
+  Файл конфигурации: sensor_config.txt
+  Формат строки: Название,НижнийПорог,ВерхнийПорог
+end note
+@enduml
