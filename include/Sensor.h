@@ -48,38 +48,49 @@ public:
     Sensor(std::string name_, double lowAlarm, double lowWarning,
            double highWarning, double highAlarm, std::string unit_);
 
+    virtual ~Sensor() = default;
+
+    Sensor(const Sensor&) = default;
+    Sensor& operator=(const Sensor&) = default;
+
     /**
      * @brief Задать значение датчика (тестовое или измеренное).
      * @param v Новое значение
      */
-    virtual void setTestValue(double v);
+    virtual void setTestValue(double v) { value = v; }
 
     /// @return Текущее значение датчика
-    virtual double getValue() const;
+    virtual double getValue() const { return value; }
 
     /// @return Название датчика
-    std::string getName() const;
+    const std::string& getName() const { return name; }
 
     /// @return Единица измерения
-    const std::string& getUnit() const;
+    const std::string& getUnit() const { return unit; }
 
     /// @return Нижний аварийный порог
-    double getLower() const;
+    double getLower() const { return lowerThreshold; }
 
     /// @return Верхний аварийный порог
-    double getUpper() const;
+    double getUpper() const { return upperThreshold; }
 
     /// @return Нижний предупредительный порог
-    double getLowerWarning() const;
+    double getLowerWarning() const { return lowerWarningThreshold; }
 
     /// @return Верхний предупредительный порог
-    double getUpperWarning() const;
+    double getUpperWarning() const { return upperWarningThreshold; }
 
-    /// @return Нижний аварийный порог
-    double getLowerAlarm() const;
+    /// @return Нижний аварийный порог (псевдоним getLower)
+    double getLowerAlarm() const { return lowerThreshold; }
 
-    /// @return Верхний аварийный порог
-    double getUpperAlarm() const;
+    /// @return Верхний аварийный порог (псевдоним getUpper)
+    double getUpperAlarm() const { return upperThreshold; }
+
+    /// @return Нижний аварийный порог (псевдоним getLower)
+    double getLowerThreshold() const { return lowerThreshold; }
+
+    /// @return Верхний аварийный порог (псевдоним getUpper)
+    double getUpperThreshold() const { return upperThreshold; }
 
     /**
      * @brief Определить трёхуровневое состояние по текущему значению.
@@ -91,22 +102,16 @@ public:
      * @brief Получить объект состояния (паттерн State).
      * @return Ссылка на состояние, соответствующее текущему значению
      */
-    const SensorState& getState() const;
+    const SensorState& getState() const { return stateForLevel(evaluateState()); }
 
     /**
      * @brief Проверить выход значения за аварийный диапазон.
      * @return true, если значение меньше нижнего или больше верхнего аварийного порога
      */
-    virtual bool isOverLimit() const;
+    virtual bool isOverLimit() const { return evaluateState() == AlarmLevel::ALARM; }
 
     /// @return true, если текущее значение находится в состоянии ПРЕДУПРЕЖДЕНИЕ
-    bool isWarning() const;
-
-    /// @return Нижний порог (псевдоним getLower)
-    double getLowerThreshold() const;
-
-    /// @return Верхний порог (псевдоним getUpper)
-    double getUpperThreshold() const;
+    bool isWarning() const { return evaluateState() == AlarmLevel::WARNING; }
 };
 
 #endif

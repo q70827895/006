@@ -1,25 +1,25 @@
 ﻿#include "ReportGenerator.h"
+#include "TimeUtil.h"
 #include <fstream>
 #include <iomanip>
 #include <iostream>
-#include <sstream>
 
 namespace
 {
-std::string formatTime(std::time_t t)
+/// Записать в отчёт период измерений в человекочитаемом виде.
+void writePeriod(std::ofstream& out, std::time_t from, std::time_t to)
 {
-    if (t <= 0)
-        return "не задано";
+    out << "Период: ";
+    if (from > 0)
+        out << "с " << timeutil::formatTimestamp(from);
+    else
+        out << "с начала истории";
 
-    std::tm tmBuf{};
-#ifdef _WIN32
-    localtime_s(&tmBuf, &t);
-#else
-    tmBuf = *std::localtime(&t);
-#endif
-    std::ostringstream oss;
-    oss << std::put_time(&tmBuf, "%Y-%m-%d %H:%M:%S");
-    return oss.str();
+    if (to > 0)
+        out << " по " << timeutil::formatTimestamp(to);
+    else
+        out << " (без верхней границы)";
+    out << "\n";
 }
 } // namespace
 
@@ -31,8 +31,8 @@ bool ReportGenerator::makeReport(const std::vector<double>& history, const std::
         std::cout << "Ошибка: не удалось создать отчёт\n";
         return false;
     }
-    StatCalculator calc;
-    StatResult st = calc.calculate(history);
+
+    const StatResult st = StatCalculator().calculate(history);
 
     out << "==== ОТЧЁТ ПО ДАННЫМ ДАТЧИКОВ ====\n";
     out << std::fixed << std::setprecision(2);
@@ -40,7 +40,7 @@ bool ReportGenerator::makeReport(const std::vector<double>& history, const std::
     out << "Максимум: " << st.maxVal << "\n";
     out << "Среднее значение: " << st.avgVal << "\n";
     out << "Количество измерений: " << history.size() << "\n";
-    out.close();
+
     std::cout << "Отчёт сохранён в " << outPath << "\n";
     return true;
 }
@@ -60,29 +60,17 @@ bool ReportGenerator::makeReport(const std::vector<MeasurementRecord>& measureme
         return false;
     }
 
-    StatCalculator calc;
-    DerivedStatResult st = calc.calculateDerived(
+    const DerivedStatResult st = StatCalculator().calculateDerived(
         measurements, from, to, intervalMinutes, compressorPowerKw);
 
     out << "==== ОТЧЁТ ПО КОМПРЕССОРНОЙ СТАНЦИИ ====\n";
     out << std::fixed << std::setprecision(2);
+
     if (from > 0 || to > 0)
-    {
-        out << "Период: ";
-        if (from > 0)
-            out << "с " << formatTime(from).c_str();
-        else
-            out << "с начала истории";
-        if (to > 0)
-            out << " по " << formatTime(to).c_str();
-        else
-            out << " (без верхней границы)";
-        out << "\n";
-    }
+        writePeriod(out, from, to);
     else
-    {
         out << "Период: вся история\n";
-    }
+
     out << "Шаг дискретизации: " << st.intervalMinutes << " мин\n";
     out << "Установленная мощность: " << compressorPowerKw << " кВт\n";
     out << "Количество измерений: " << st.sampleCount << "\n";
@@ -106,11 +94,11 @@ bool ReportGenerator::makeReport(const std::vector<MeasurementRecord>& measureme
     }
     else
     {
-        for (size_t i = 0; i < events.size(); ++i)
-            out << (i + 1) << ". " << events[i] << "\n";
+        size_t number = 1;
+        for (const std::string& event : events)
+            out << number++ << ". " << event << "\n";
     }
 
-    out.close();
     std::cout << "Отчёт сохранён в " << outPath << "\n";
     return true;
 }

@@ -4,12 +4,14 @@
  */
 #ifndef MONITOR_H
 #define MONITOR_H
+
 #include <string>
 #include <vector>
 
 class Sensor;
 class Observer;
 class Subscriber;
+class SensorState;
 
 /**
  * @brief Ядро системы мониторинга.
@@ -24,17 +26,36 @@ private:
     std::vector<Sensor*> sensorList;            ///< Датчики установки
     std::vector<Observer*> observers;           ///< Наблюдатели состояний (экран и т.п.)
     std::vector<Subscriber*> eventSubscribers;  ///< Подписчики на события (журнал и др.)
-    std::vector<double> m_history;              ///< (резерв) история измерений
     std::vector<std::string> m_events;          ///< История событий для отчёта
+
+    /**
+     * @brief Проверить один датчик: получить значение, вывести его и уведомить наблюдателей.
+     * @param s Датчик
+     * @return false, если источник измерений исчерпан и проверка должна быть прервана
+     */
+    bool checkSensor(Sensor* s);
+
+    /**
+     * @brief Разослать уведомление о ненормальном состоянии всем наблюдателям.
+     * @param state Состояние датчика (паттерн State)
+     * @param s Датчик, к которому относится состояние
+     */
+    void notifyObservers(const SensorState& state, Sensor* s);
 
 public:
     Monitor();
 
     /**
      * @brief Добавить датчик в список монитора.
+     *
+     * Датчик с уже существующим названием не добавляется повторно,
+     * поэтому повторная загрузка конфигурации не создаёт дубликатов.
      * @param s Датчик (владение не передаётся)
      */
     void addSensor(Sensor* s);
+
+    /// @brief Очистить список датчиков (сами объекты не удаляются)
+    void clearSensors();
 
     /**
      * @brief Зарегистрировать наблюдателя состояний.
@@ -73,9 +94,6 @@ public:
      * @return Указатель на датчик или nullptr при неверном индексе
      */
     Sensor* getSensorByIndex(int idx);
-
-    /// @return Копия (резервного) массива истории измерений
-    std::vector<double> getHistoryData() const;
 
     /// @return Накопленные текстовые события монитора
     const std::vector<std::string>& getEvents() const;

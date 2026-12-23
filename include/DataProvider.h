@@ -43,7 +43,6 @@ struct MeasurementRecord
 class DataProvider
 {
 private:
-    static DataProvider* instance;               ///< Единственный экземпляр
     DataSource source;                           ///< Текущий источник измерений
     std::unique_ptr<DataSourceStrategy> strategy;///< Текущая стратегия (Strategy)
     std::vector<double> history;                 ///< История значений (совместимость)
@@ -58,7 +57,6 @@ public:
 
     /// @return Указатель на единственный экземпляр (создаётся при первом вызове)
     static DataProvider* getInstance();
-
     /**
      * @brief Выбрать источник измерений.
      * @param src Новый источник

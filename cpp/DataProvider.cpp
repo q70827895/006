@@ -1,27 +1,24 @@
 ﻿#include "DataProvider.h"
 #include "DataSourceStrategy.h"
 #include <algorithm>
-#include <cstdlib>
 #include <ctime>
 #include <iostream>
 #include <iterator>
-
-DataProvider* DataProvider::instance = nullptr;
 
 DataProvider::DataProvider()
     : source(DataSource::SIMULATION),
       strategy(std::make_unique<SimulationStrategy>())
 {
-    srand((unsigned)time(nullptr));
 }
 
 DataProvider::~DataProvider() = default;
 
 DataProvider* DataProvider::getInstance()
 {
-    if (!instance)
-        instance = new DataProvider();
-    return instance;
+    // Локальный статический объект: потокобезопасная инициализация,
+    // корректное уничтожение при завершении программы и отсутствие утечки.
+    static DataProvider instance;
+    return &instance;
 }
 
 void DataProvider::setSource(DataSource src)
@@ -67,10 +64,8 @@ std::string DataProvider::getSourceName() const
 void DataProvider::setSimMode(bool isSim)
 {
     setSource(isSim ? DataSource::SIMULATION : DataSource::LOG_FILE);
-    if (isSim)
-        std::cout << "Активен режим случайной симуляции\n";
-    else
-        std::cout << "Активен режим чтения из журнала\n";
+    std::cout << (isSim ? "Активен режим случайной симуляции\n"
+                        : "Активен режим чтения из журнала\n");
 }
 
 bool DataProvider::openLogFile(const std::string& path)
@@ -94,9 +89,7 @@ void DataProvider::closeLogFile()
 
 bool DataProvider::tryGetNextValue(double& out)
 {
-    if (!strategy)
-        return false;
-    if (!strategy->next(out))
+    if (!strategy || !strategy->next(out))
         return false;
 
     history.push_back(out);
@@ -106,9 +99,7 @@ bool DataProvider::tryGetNextValue(double& out)
 double DataProvider::getNextValue()
 {
     double val = 0.0;
-    if (tryGetNextValue(val))
-        return val;
-    return -1;
+    return tryGetNextValue(val) ? val : -1.0;
 }
 
 void DataProvider::addManualValue(double val)

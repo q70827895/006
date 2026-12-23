@@ -1,6 +1,6 @@
 #include "SensorState.h"
 #include "Sensor.h"
-#include "Obsever.h"
+#include "Observer.h"
 
 AlarmLevel NormalState::level() const
 {

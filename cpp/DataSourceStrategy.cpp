@@ -1,9 +1,25 @@
 #include "DataSourceStrategy.h"
-#include <cstdlib>
+#include <random>
+
+namespace
+{
+/**
+ * @brief Единый генератор для режима симуляции.
+ *
+ * std::mt19937 с равномерным распределением даёт независимые от платформы
+ * и более равномерные значения, чем rand() % 1000.
+ */
+std::mt19937& simulationEngine()
+{
+    static std::mt19937 engine{std::random_device{}()};
+    return engine;
+}
+} // namespace
 
 bool SimulationStrategy::next(double& out)
 {
-    out = (rand() % 1000) / 10.0;
+    static std::uniform_real_distribution<double> distribution(0.0, 99.9);
+    out = distribution(simulationEngine());
     return true;
 }
 
@@ -26,9 +42,7 @@ bool LogFileStrategy::next(double& out)
 {
     if (!m_file.is_open())
         return false;
-    if (!(m_file >> out))
-        return false;
-    return true;
+    return static_cast<bool>(m_file >> out);
 }
 
 std::string LogFileStrategy::name() const

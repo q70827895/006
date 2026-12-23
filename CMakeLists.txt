@@ -4,15 +4,14 @@ project(compressor_app)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-# MSVC 强制 UTF‑8，只对微软编译器生效
+# MSVC 强制 UTF‑8 并启用标准异常语义（/EHsc 消除 C4530 警告），只对微软编译器生效
 if (MSVC)
-    add_compile_options(/utf-8)
+    add_compile_options(/utf-8 /EHsc)
 endif()
 
 # Ядро приложения (всё, кроме main.cpp): используется и приложением, и тестами
 add_library(compressor_core STATIC
     cpp/ConfigLoader.cpp
-    cpp/ConsoleNotifier.cpp
     cpp/DataSourceStrategy.cpp
     cpp/DataProvider.cpp
     cpp/DewPointSensor.cpp

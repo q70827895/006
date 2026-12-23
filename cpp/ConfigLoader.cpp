@@ -1,14 +1,23 @@
 ﻿#include "ConfigLoader.h"
+#include "Sensor.h"
+#include "SensorFactory.h"
 #include <fstream>
-#include <sstream>
 #include <iostream>
 #include <limits>
+#include <sstream>
+#include <string>
 #include <vector>
-#include "SensorFactory.h"
-#include "Sensor.h"
 
 namespace
 {
+/// Один разобранный (но ещё не созданный) датчик из строки конфигурации.
+struct ParsedSensor
+{
+    std::string name;            ///< Название параметра
+    std::string unit;            ///< Единица измерения
+    SensorThresholds thresholds; ///< Четыре порога
+};
+
 void trim(std::string& str)
 {
     const size_t start = str.find_first_not_of(" \t\r\n");
@@ -34,6 +43,7 @@ std::vector<std::string> splitCsv(const std::string& line)
     return parts;
 }
 
+/// Разобрать число целиком (лишние символы после числа считаются ошибкой).
 bool parseNumber(const std::string& text, double& out)
 {
     if (text.empty())
@@ -53,6 +63,7 @@ bool parseNumber(const std::string& text, double& out)
     }
 }
 
+/// Разобрать порог, где «-» или пустое поле означает отсутствующую границу.
 bool parseMissingAware(const std::string& text, bool isLower, double& out)
 {
     if (text.empty() || text == "-")
@@ -62,6 +73,69 @@ bool parseMissingAware(const std::string& text, bool isLower, double& out)
         return true;
     }
     return parseNumber(text, out);
+}
+
+/// Порядок порогов должен быть неубывающим: низ.авария <= низ.предупр <= верх.предупр <= верх.авария.
+bool thresholdsAreOrdered(const SensorThresholds& t)
+{
+    return !(t.lowAlarm > t.lowWarning ||
+             t.lowWarning > t.highWarning ||
+             t.highWarning > t.highAlarm);
+}
+
+/// Старый формат: «Название,НижнийПорог,ВерхнийПорог».
+bool parseThreeColumn(const std::vector<std::string>& parts, ParsedSensor& out)
+{
+    double low = 0.0;
+    double high = 0.0;
+    if (!parseNumber(parts[1], low) || !parseNumber(parts[2], high))
+        return false;
+
+    out.name = parts[0];
+    out.unit = SensorFactory::defaultUnitFor(out.name);
+    out.thresholds = SensorThresholds{low, low, high, high};
+    return true;
+}
+
+/// Новый формат: «Название,Единица,НижнАвария,НижнПредупр,ВерхнПредупр,ВерхнАвария».
+bool parseSixColumn(const std::vector<std::string>& parts, ParsedSensor& out)
+{
+    out.name = parts[0];
+    out.unit = parts[1];
+    if (out.unit == "-")
+        out.unit.clear();
+    if (out.unit.empty())
+        out.unit = SensorFactory::defaultUnitFor(out.name);
+
+    return parseMissingAware(parts[2], true, out.thresholds.lowAlarm) &&
+           parseMissingAware(parts[3], true, out.thresholds.lowWarning) &&
+           parseMissingAware(parts[4], false, out.thresholds.highWarning) &&
+           parseMissingAware(parts[5], false, out.thresholds.highAlarm);
+}
+
+/// Разобрать одну содержательную строку конфигурации.
+bool parseSensorLine(const std::string& line, ParsedSensor& out)
+{
+    const std::vector<std::string> parts = splitCsv(line);
+
+    if (parts.size() == 3)
+        return parseThreeColumn(parts, out);
+    if (parts.size() == 6)
+        return parseSixColumn(parts, out);
+
+    return false; // неподдерживаемое число колонок
+}
+
+/// Убрать UTF-8 BOM в начале файла конфигурации.
+void stripBom(std::string& line)
+{
+    if (line.size() >= 3 &&
+        static_cast<unsigned char>(line[0]) == 0xEF &&
+        static_cast<unsigned char>(line[1]) == 0xBB &&
+        static_cast<unsigned char>(line[2]) == 0xBF)
+    {
+        line.erase(0, 3);
+    }
 }
 } // namespace
 
@@ -80,14 +154,7 @@ bool ConfigLoader::loadFromFile(const std::string& filePath, std::vector<Sensor*
     {
         if (firstLine)
         {
-            // Убираем UTF-8 BOM, если файл сохранён с ним.
-            if (line.size() >= 3 &&
-                static_cast<unsigned char>(line[0]) == 0xEF &&
-                static_cast<unsigned char>(line[1]) == 0xBB &&
-                static_cast<unsigned char>(line[2]) == 0xBF)
-            {
-                line.erase(0, 3);
-            }
+            stripBom(line);
             firstLine = false;
         }
 
@@ -95,53 +162,15 @@ bool ConfigLoader::loadFromFile(const std::string& filePath, std::vector<Sensor*
         if (line.empty() || line[0] == '#')
             continue;
 
-        std::vector<std::string> parts = splitCsv(line);
-        if (parts.size() != 3 && parts.size() != 6)
+        ParsedSensor parsed{};
+        if (!parseSensorLine(line, parsed))
+            continue;
+        if (!thresholdsAreOrdered(parsed.thresholds))
             continue;
 
-        const std::string& name = parts[0];
-        SensorThresholds thresholds{};
-        std::string unit;
-
-        if (parts.size() == 3)
-        {
-            // Совместимость со старым форматом: имя,下限,上限.
-            double low = 0.0, high = 0.0;
-            if (!parseNumber(parts[1], low) || !parseNumber(parts[2], high))
-                continue;
-            thresholds = SensorThresholds{low, low, high, high};
-            unit = SensorFactory::defaultUnitFor(name);
-        }
-        else
-        {
-            // Новый формат: имя,единица,нижнАвария,нижнПредупр,верхнПредупр,верхнАвария.
-            unit = parts[1];
-            if (unit == "-")
-                unit.clear();
-            if (unit.empty())
-                unit = SensorFactory::defaultUnitFor(name);
-
-            if (!parseMissingAware(parts[2], true, thresholds.lowAlarm) ||
-                !parseMissingAware(parts[3], true, thresholds.lowWarning) ||
-                !parseMissingAware(parts[4], false, thresholds.highWarning) ||
-                !parseMissingAware(parts[5], false, thresholds.highAlarm))
-            {
-                continue;
-            }
-        }
-
-        if (thresholds.lowAlarm > thresholds.lowWarning ||
-            thresholds.lowWarning > thresholds.highWarning ||
-            thresholds.highWarning > thresholds.highAlarm)
-        {
-            continue;
-        }
-
-        Sensor* sensor = SensorFactory::create(name, thresholds, unit);
-        if (sensor)
+        if (Sensor* sensor = SensorFactory::create(parsed.name, parsed.thresholds, parsed.unit))
             sensorList.push_back(sensor);
     }
 
-    file.close();
-    return true;
+    return true; // файл открыт; отдельные ошибочные строки просто пропущены
 }

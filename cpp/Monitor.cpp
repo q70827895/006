@@ -1,20 +1,30 @@
 ﻿#include "Monitor.h"
+#include "DataProvider.h"
+#include "Observer.h"
 #include "Sensor.h"
 #include "SensorState.h"
-#include "Obsever.h"
 #include "Subscriber.h"
-#include "DataProvider.h"
+#include <algorithm>
 #include <iostream>
 #include <sstream>
 
-Monitor::Monitor()
-{
-}
+Monitor::Monitor() = default;
 
 void Monitor::addSensor(Sensor* s)
 {
-    if (s)
+    if (!s)
+        return;
+
+    // Датчик с таким названием уже зарегистрирован — не дублируем его.
+    const auto existing = std::find_if(sensorList.begin(), sensorList.end(),
+                                      [s](const Sensor* item) { return item->getName() == s->getName(); });
+    if (existing == sensorList.end())
         sensorList.push_back(s);
+}
+
+void Monitor::clearSensors()
+{
+    sensorList.clear();
 }
 
 void Monitor::addObserver(Observer* obs)
@@ -36,6 +46,56 @@ void Monitor::logEvent(const std::string& message)
         sub->update(message);
 }
 
+void Monitor::notifyObservers(const SensorState& state, Sensor* s)
+{
+    std::cout << (state.level() == AlarmLevel::ALARM ? ">>> Срабатывает тревога!"
+                                                     : ">>> Предупреждение!")
+              << std::endl;
+    for (Observer* obs : observers)
+        state.notify(obs, s); // поведение уведомления задаёт само состояние (State)
+}
+
+bool Monitor::checkSensor(Sensor* s)
+{
+    DataProvider* dp = DataProvider::getInstance();
+    double value = s->getValue();
+
+    // В режимах симуляции и чтения журнала новое значение берём у DataProvider.
+    // В ручном режиме (MANUAL) используется значение, заданное через пункт меню 2.
+    if (dp->getSource() != DataSource::MANUAL)
+    {
+        double nextValue = 0.0;
+        if (!dp->tryGetNextValue(nextValue))
+        {
+            const std::string msg =
+                "Источник измерений не дал значения (журнал пуст или закончился), "
+                "проверка остановлена на датчике: " + s->getName();
+            std::cout << msg << "\n";
+            logEvent(msg);
+            return false;
+        }
+        value = nextValue;
+        s->setTestValue(value); // сохраняем измеренное значение в датчике
+        dp->addMeasurement(s->getName(), s->getUnit(), value);
+    }
+
+    const SensorState& state = s->getState();
+
+    std::ostringstream line;
+    line << "Датчик: " << s->getName()
+         << " | Значение: " << value << " " << s->getUnit()
+         << " | Диапазон: [" << s->getLower() << " ; " << s->getUpper() << "]"
+         << " | Состояние: " << state.name();
+
+    std::cout << line.str() << "\n";
+    logEvent(line.str());
+
+    if (state.level() != AlarmLevel::NORMAL)
+        notifyObservers(state, s);
+
+    return true;
+}
+
 void Monitor::checkAllSensor()
 {
     DataProvider* dp = DataProvider::getInstance();
@@ -52,49 +112,8 @@ void Monitor::checkAllSensor()
 
     for (Sensor* s : sensorList)
     {
-        double val = s->getValue();
-
-        // В режимах симуляции и чтения журнала новое значение берём у DataProvider.
-        // В ручном режиме (MANUAL) используется значение, заданное через пункт меню 2.
-        if (dp->getSource() != DataSource::MANUAL)
-        {
-            double nextVal = 0.0;
-            if (!dp->tryGetNextValue(nextVal))
-            {
-                std::string msg =
-                    "Источник измерений не дал значения (журнал пуст или закончился), "
-                    "проверка остановлена на датчике: " + s->getName();
-                std::cout << msg << "\n";
-                logEvent(msg);
-                return;
-            }
-            val = nextVal;
-            s->setTestValue(val); // сохраняем измеренное значение в датчике
-            dp->addMeasurement(s->getName(), s->getUnit(), val);
-        }
-
-        const SensorState& state = s->getState();
-        std::ostringstream oss;
-        oss << "Датчик: " << s->getName()
-            << " | Значение: " << val << " " << s->getUnit()
-            << " | Диапазон: [" << s->getLower() << " ; " << s->getUpper() << "]"
-            << " | Состояние: " << state.name();
-
-        std::cout << oss.str() << "\n";
-        logEvent(oss.str());
-
-        if (state.level() == AlarmLevel::WARNING)
-        {
-            std::cout << ">>> Предупреждение!" << std::endl;
-            for (Observer* obs : observers)
-                state.notify(obs, s);
-        }
-        else if (state.level() == AlarmLevel::ALARM)
-        {
-            std::cout << ">>> Срабатывает тревога!" << std::endl;
-            for (Observer* obs : observers)
-                state.notify(obs, s);
-        }
+        if (!checkSensor(s))
+            break; // источник исчерпан — дальше опрашивать нечего
     }
 
     std::cout << "=== Проверка завершена ===\n";
@@ -103,19 +122,14 @@ void Monitor::checkAllSensor()
 
 Sensor* Monitor::getSensorByIndex(int idx)
 {
-    if (idx >= 0 && idx < (int)sensorList.size())
+    if (idx >= 0 && idx < static_cast<int>(sensorList.size()))
         return sensorList[idx];
     return nullptr;
 }
 
 int Monitor::getSensorCount() const
 {
-    return (int)sensorList.size();
-}
-
-std::vector<double> Monitor::getHistoryData() const
-{
-    return m_history;
+    return static_cast<int>(sensorList.size());
 }
 
 const std::vector<std::string>& Monitor::getEvents() const

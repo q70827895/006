@@ -6,7 +6,7 @@
 #define CONSOLENOTIFIER_H
 
 #include "Sensor.h"
-#include "Obsever.h"
+#include "Observer.h"
 #include <iostream>
 #include <string>
 

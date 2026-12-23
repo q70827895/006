@@ -251,8 +251,8 @@ cmake --build out\build\x64-debug --target docs
 ## 已知限制与后续改进
 
 - 方案 6 中的专门事件（过滤器堵塞、安全阀动作、压缩机故障等）尚未单独建模，当前通过参数阈值状态和事件日志体现。
-- 重复加载配置会重复添加传感器。
-- `Monitor::m_history` 等少量成员当前未使用；接口文件名 `Obsever.h` 保留历史拼写以兼容现有包含路径。
+- 优化后已解决：重复加载配置不再重复添加传感器（`Monitor::addSensor` 按名称去重，`Operator` 重新加载时替换旧传感器）；未使用的 `Monitor::m_history`、`Operator::m_sensorList`、`monitorPtr` 已删除；空闲的 `ConsoleNotifier.cpp` 已移除（观察者为纯头文件实现）。
+- 接口文件已更名为 `Observer.h`，`Obsever.h` 仅作为兼容转发保留。
 - `uml/` 中的图与课程报告文档仍需按本次新增的三态阈值、五种模式和派生指标同步更新。
 
 ---

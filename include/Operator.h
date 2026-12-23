@@ -5,12 +5,13 @@
 #ifndef OPERATOR_H
 #define OPERATOR_H
 
+#include <memory>
+#include <string>
+#include <vector>
+
 class Monitor;
 class Sensor;
 class DataProvider;
-
-#include <string>
-#include <vector>
 
 /**
  * @brief Меню оператора: загрузка конфигурации, ввод значений, проверка
@@ -19,26 +20,46 @@ class DataProvider;
 class Operator
 {
 private:
-    Monitor* m_monitor;                   ///< Монитор установки
-    std::vector<Sensor*> m_sensorList;    ///< (резерв)
-    DataProvider* m_dataProvider;         ///< Источник измерений (Singleton)
-    double m_intervalMinutes;             ///< Шаг дискретизации для расчётов
-    double m_periodMinutes;               ///< Глубина периода (0 — вся история)
+    Monitor* m_monitor;                                  ///< Монитор установки
+    DataProvider* m_dataProvider;                        ///< Источник измерений (Singleton)
+    std::vector<std::unique_ptr<Sensor>> m_ownedSensors; ///< Датчики, созданные из конфигурации
+    double m_intervalMinutes;                            ///< Шаг дискретизации для расчётов
+    double m_periodMinutes;                              ///< Глубина периода (0 — вся история)
 
     void promptAnalysisWindow();
+
+    /// @brief Прочитать пункт меню, не зацикливаясь на неверном вводе
+    static int readChoice();
+
+    /// @brief Пункт 1: вывести список датчиков с порогами
+    void printSensors() const;
+
+    /// @brief Пункт 2: задать тестовое (ручное) значение выбранному датчику
+    void setSensorValue();
+
+    /// @brief Пункт 5: выбрать источник измерений
+    void chooseDataSource();
 
 public:
     /**
      * @brief Конструктор.
      * @param m Указатель на монитор
      */
-    Operator(Monitor* m);
+    explicit Operator(Monitor* m);
+
+    ~Operator();
+
+    Operator(const Operator&) = delete;
+    Operator& operator=(const Operator&) = delete;
 
     /// @brief Запустить главный цикл консольного меню
     void runConsoleMenu();
 
     /**
      * @brief Загрузить конфигурацию датчиков и добавить их в монитор.
+     *
+     * Датчики, загруженные ранее, заменяются новыми, поэтому повторная
+     * загрузка конфигурации не создаёт дубликатов.
      * @param path Путь к файлу конфигурации
      */
     void loadSensorConfig(const std::string& path);
@@ -57,9 +78,6 @@ public:
      * @param outFile Путь к файлу отчёта
      */
     void generateReport(const std::string& outFile);
-
-private:
-    Monitor* monitorPtr; ///< (резерв) дублирующий указатель на монитор
 };
 
 #endif
