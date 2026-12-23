@@ -80,6 +80,7 @@
 - 文档（可选）：Doxygen 1.12+，默认在 `E:/Doxygen` 或环境变量 `DOXYGEN_HOME` 中查找
 
 > 在 Windows 下，请在「Visual Studio 开发者命令行」中执行构建命令；MSVC 已启用 `/utf-8`，程序启动时会将控制台切换到 UTF-8（代码页 65001）。
+> 同时编译选项启用了 `/W4 /permissive-`（经 `compressor_core` 的 PUBLIC 属性传递给应用与测试），当前工程在其下**零警告**通过；GoogleTest 等外部依赖不受该选项影响。
 
 ---
 

@@ -10,18 +10,3 @@ PressureSensor::PressureSensor(std::string name_, double lowAlarm, double lowWar
     : Sensor(name_, lowAlarm, lowWarning, highWarning, highAlarm, unit_)
 {
 }
-
-void PressureSensor::setTestValue(double v)
-{
-    Sensor::setTestValue(v);
-}
-
-double PressureSensor::getValue() const
-{
-    return Sensor::getValue();
-}
-
-bool PressureSensor::isOverLimit() const
-{
-    return Sensor::isOverLimit();
-}

@@ -1,7 +1,7 @@
 #include <gtest/gtest.h>
 #include "Monitor.h"
 #include "Sensor.h"
-#include "Obsever.h"
+#include "Observer.h"
 #include "Subscriber.h"
 #include "DataProvider.h"
 #include "TempSensor.h"
@@ -74,7 +74,7 @@ protected:
     }
 };
 
-TEST_F(MonitorTest, AddAndGetSensorsByIndex)
+TEST_F(MonitorTest, AddGetAndClearSensors)
 {
     TempSensor a("Температура", 0.0, 100.0);
     TempSensor b("Ещё датчик", 0.0, 100.0);
@@ -87,6 +87,17 @@ TEST_F(MonitorTest, AddAndGetSensorsByIndex)
     EXPECT_EQ(monitor.getSensorByIndex(1), &b);
     EXPECT_EQ(monitor.getSensorByIndex(-1), nullptr);
     EXPECT_EQ(monitor.getSensorByIndex(2), nullptr);
+
+    // Датчик с уже зарегистрированным именем повторно не добавляется.
+    TempSensor duplicate("Температура", 0.0, 100.0);
+    monitor.addSensor(&duplicate);
+    EXPECT_EQ(monitor.getSensorCount(), 2);
+    EXPECT_EQ(monitor.getSensorByIndex(0), &a); // прежний указатель сохранён
+
+    // clearSensors() очищает список, не удаляя сами объекты (они не принадлежат монитору).
+    monitor.clearSensors();
+    EXPECT_EQ(monitor.getSensorCount(), 0);
+    EXPECT_EQ(monitor.getSensorByIndex(0), nullptr);
 }
 
 TEST_F(MonitorTest, CheckWithoutSensorsDoesNothing)

@@ -33,6 +33,13 @@ target_include_directories(compressor_core PUBLIC
     ${PROJECT_SOURCE_DIR}/include
 )
 
+# Повышенный уровень предупреждений и строгий режим соответствия стандарту
+# применяются ко всем нашим целям (через PUBLIC), но не к внешним зависимостям
+# вроде GoogleTest, чтобы не получать чужие предупреждения.
+if (MSVC)
+    target_compile_options(compressor_core PUBLIC /W4 /permissive-)
+endif()
+
 add_executable(compressor_app
     cpp/main.cpp
 )
