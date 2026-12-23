@@ -1,54 +1,92 @@
 @startuml 02_class
 skinparam shadowing false
 skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam linetype polyline
+skinparam nodesep 12
+skinparam ranksep 28
+skinparam defaultFontSize 11
+skinparam classFontSize 11
+skinparam classAttributeFontSize 10
 hide circle
 hide empty members
 
 class Sensor {
   # name : std::string
+  # unit : std::string
   # value : double
-  # lowerThreshold : double
-  # upperThreshold : double
-  + Sensor(name_ : std::string, low : double, high : double)
-  + setTestValue(v : double) : void
-  + getValue() : double
-  + getName() : std::string
-  + getLower() : double
-  + getUpper() : double
-  + isOverLimit() : bool
-  + getLowerThreshold() : double
-  + getUpperThreshold() : double
+  # lowerThreshold, upperThreshold : double
+  # lowerWarningThreshold, upperWarningThreshold : double
+  + Sensor(name_, low, high)
+  + Sensor(name_, lowAlarm, lowWarning, highWarning, highAlarm, unit_)
+  + {virtual} ~Sensor()
+  + {virtual} setTestValue(v) : void
+  + {virtual} getValue() : double
+  + getName() / getUnit() : const std::string&
+  + evaluateState() : AlarmLevel
+  + {virtual} isOverLimit() : bool
+  + isWarning() : bool
 }
 
-class TempSensor
-class FlowSensor
-class DewPointSensor
+enum AlarmLevel {
+  NORMAL
+  WARNING
+  ALARM
+}
+
+interface SensorState <<interface>> {
+  + level() : AlarmLevel
+  + name() : std::string
+  + notify(observer : Observer*, sensor : Sensor*) : void
+}
+class NormalState
+class WarningState
+class AlarmState
 
 class PressureSensor {
-  + PressureSensor(name_ : std::string, low : double, high : double)
-  + setTestValue(v : double) : void
-  + getValue() : double
-  + isOverLimit() : bool
+  + PressureSensor(name_, low, high)
+  + PressureSensor(name_, lowAlarm, lowWarning, highWarning, highAlarm, unit_)
 }
+class TempSensor
+class FlowSensor
 class VibrationSensor
+class DewPointSensor
 
-class Observer <<interface>> {
+interface Observer <<interface>> {
   + onAlarm(s : Sensor*) : void
+  + onWarning(s : Sensor*) : void
 }
+class ConsoleNotifier
 
-class ConsoleNotifier {
-  + onAlarm(s : Sensor*) : void
-}
-
-class Subscriber <<interface>> {
+interface Subscriber <<interface>> {
   + update(message : const std::string&) : void
 }
-
 class Logger {
   - m_file : std::ofstream
   + Logger(fileName : const std::string&)
   + ~Logger()
   + update(message : const std::string&) : void
+}
+class timeutil <<utility>> {
+  + {static} formatTimestamp(t : std::time_t) : std::string
+}
+
+class Monitor {
+  - sensorList : std::vector<Sensor*>
+  - observers : std::vector<Observer*>
+  - eventSubscribers : std::vector<Subscriber*>
+  - m_events : std::vector<std::string>
+  - checkSensor(s : Sensor*) : bool
+  - notifyObservers(state : const SensorState&, s : Sensor*) : void
+  + addSensor(s : Sensor*) : void
+  + clearSensors() : void
+  + addObserver(obs : Observer*) : void
+  + addEventSubscriber(sub : Subscriber*) : void
+  + checkAllSensor() : void
+  + logEvent(message : const std::string&) : void
+  + getSensorCount() : int
+  + getSensorByIndex(idx : int) : Sensor*
+  + getEvents() : const std::vector<std::string>&
 }
 
 enum DataSource {
@@ -57,112 +95,159 @@ enum DataSource {
   LOG_FILE
 }
 
+class MeasurementRecord {
+  + sensorName, unit : std::string
+  + value : double
+  + timestamp : std::time_t
+}
+
 class DataProvider <<Singleton>> {
-  - {static} instance : DataProvider*
   - source : DataSource
-  - logFile : std::ifstream
+  - strategy : std::unique_ptr<DataSourceStrategy>
   - history : std::vector<double>
+  - measurements : std::vector<MeasurementRecord>
   - DataProvider()
-  + ~DataProvider()
   + {static} getInstance() : DataProvider*
   + setSource(src : DataSource) : void
-  + getSource() : DataSource
   + getSourceName() : std::string
   + setSimMode(isSim : bool) : void
-  + openLogFile(path : const std::string&) : bool
-  + closeLogFile() : void
+  + openLogFile(path) : bool
   + tryGetNextValue(out : double&) : bool
-  + getNextValue() : double
   + addManualValue(val : double) : void
+  + addManualMeasurement(val, sensorName, unit) : void
   + getHistory() : const std::vector<double>&
+  + getMeasurements() : const std::vector<MeasurementRecord>&
+  + getMeasurementsSince(from : std::time_t) : std::vector<MeasurementRecord>
   + clearHistory() : void
 }
 
-class Monitor {
-  - sensorList : std::vector<Sensor*>
-  - observers : std::vector<Observer*>
-  - eventSubscribers : std::vector<Subscriber*>
-  - m_history : std::vector<double>
-  + Monitor()
-  + addSensor(s : Sensor*) : void
-  + addObserver(obs : Observer*) : void
-  + addEventSubscriber(sub : Subscriber*) : void
-  + checkAllSensor() : void
-  + logEvent(message : const std::string&) : void
-  + getSensorCount() : int
-  + getSensorByIndex(idx : int) : Sensor*
-  + getHistoryData() : std::vector<double>
+interface DataSourceStrategy <<interface>> {
+  + next(out : double&) : bool
+  + name() : std::string
+  + open(path : const std::string&) : bool
+  + close() : void
+}
+class SimulationStrategy
+class ManualStrategy
+class LogFileStrategy {
+  - m_file : std::ifstream
+}
+
+class SensorThresholds {
+  + lowAlarm, lowWarning, highWarning, highAlarm : double
+}
+
+class SensorFactory <<Factory>> {
+  + {static} create(name, thresholds : const SensorThresholds&, unit) : Sensor*
+  + {static} create(name, low, high) : Sensor*
+  + {static} defaultUnitFor(name) : std::string
 }
 
 class ConfigLoader {
-  + loadFromFile(filePath : const std::string&, sensorList : std::vector<Sensor*>&) : bool
+  + loadFromFile(filePath, sensorList : std::vector<Sensor*>&) : bool
 }
 
 class StatResult {
-  + minVal : double
-  + maxVal : double
-  + avgVal : double
+  + minVal, maxVal, avgVal : double
+}
+
+class DerivedStatResult {
+  + minVal, maxVal, avgVal : double
+  + averageFlow, integralFlow : double
+  + runtimeHours, energyKwh : double
+  + energyIntensity : double
+  + intervalMinutes : double
+  + sampleCount, flowSampleCount, cycleCount : int
 }
 
 class StatCalculator {
   + calculate(history : const std::vector<double>&) : StatResult
+  + calculateDerived(measurements, intervalMinutes, compressorPowerKw) : DerivedStatResult
+  + calculateDerived(measurements, from, to, intervalMinutes, compressorPowerKw) : DerivedStatResult
 }
 
 class ReportGenerator {
-  + makeReport(history : const std::vector<double>&, outPath : const std::string&) : bool
+  + makeReport(history : const std::vector<double>&, outPath) : bool
+  + makeReport(measurements, events, outPath, intervalMinutes, compressorPowerKw, from, to) : bool
 }
 
 class Operator {
   - m_monitor : Monitor*
-  - m_sensorList : std::vector<Sensor*>
   - m_dataProvider : DataProvider*
-  - monitorPtr : Monitor*
+  - m_ownedSensors : std::vector<std::unique_ptr<Sensor>>
+  - m_intervalMinutes, m_periodMinutes : double
+  - promptAnalysisWindow() : void
+  - printSensors() / setSensorValue() / chooseDataSource() : void
   + Operator(m : Monitor*)
+  + ~Operator()
   + runConsoleMenu() : void
-  + loadSensorConfig(path : const std::string&) : void
+  + loadSensorConfig(path) : void
   + setDataSourceMode(mode : int) : void
   + calcStatsForHistory() : void
-  + generateReport(outFile : const std::string&) : void
+  + generateReport(outFile) : void
 }
 
-Sensor <|-- TempSensor
 Sensor <|-- PressureSensor
+Sensor <|-- TempSensor
 Sensor <|-- FlowSensor
 Sensor <|-- VibrationSensor
 Sensor <|-- DewPointSensor
-
+Sensor ..> AlarmLevel
+SensorState <|.. NormalState
+SensorState <|.. WarningState
+SensorState <|.. AlarmState
 Observer <|.. ConsoleNotifier
 Subscriber <|.. Logger
+Logger ..> timeutil
 
 Monitor "1" o--> "*" Sensor : sensorList
 Monitor "1" o--> "*" Observer : observers
 Monitor "1" o--> "*" Subscriber : eventSubscribers
+Monitor ..> SensorState : notifyObservers()
 Monitor ..> DataProvider : получает значения
-Monitor ..> ConsoleNotifier : onAlarm(s)
-Monitor ..> Logger : logEvent()
+
+DataProvider --> DataSource
+DataProvider o--> DataSourceStrategy : strategy
+DataSourceStrategy <|.. SimulationStrategy
+DataSourceStrategy <|.. ManualStrategy
+DataSourceStrategy <|.. LogFileStrategy
+DataProvider *--> "*" MeasurementRecord
 
 Operator --> Monitor : m_monitor
+Operator --> DataProvider : m_dataProvider
+Operator "1" *--> "*" Sensor : m_ownedSensors
 Operator ..> ConfigLoader : loadSensorConfig()
-Operator ..> DataProvider : getInstance()
-Operator ..> StatCalculator : calculate()
+Operator ..> SensorFactory : create()
+Operator ..> StatCalculator : calculateDerived()
 Operator ..> ReportGenerator : makeReport()
 
-ConfigLoader ..> Sensor : <<create>>
-ReportGenerator ..> StatCalculator : использует
-DataProvider ..> DataSource
+ConfigLoader ..> SensorFactory : <<create>>
+ReportGenerator ..> StatCalculator
+StatCalculator ..> MeasurementRecord
+SensorFactory ..> SensorThresholds
 
 note bottom of DataProvider
   Singleton: getInstance()
-  Хранит историю измерений (history)
+  history + measurements
 end note
 
 note bottom of Observer
   Паттерн Observer:
-  аварийные уведомления (onAlarm)
+  onAlarm() / onWarning()
 end note
 
-note right of Logger
-  Subscriber: запись событий
-  в events.log с отметкой времени
+note bottom of SensorState
+  Паттерн State:
+  NORMAL / WARNING / ALARM
+end note
+
+note bottom of DataSourceStrategy
+  Паттерн Strategy:
+  SIMULATION / MANUAL / LOG_FILE
+end note
+
+note bottom of SensorFactory
+  Паттерн Factory Method:
+  реестр видов датчиков
 end note
 @enduml
