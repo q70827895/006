@@ -1,21 +1,21 @@
 ﻿#include "DataProvider.h"
+#include "DataSourceStrategy.h"
+#include <algorithm>
 #include <cstdlib>
 #include <ctime>
 #include <iostream>
+#include <iterator>
 
 DataProvider* DataProvider::instance = nullptr;
 
 DataProvider::DataProvider()
-    : source(DataSource::SIMULATION)
+    : source(DataSource::SIMULATION),
+      strategy(std::make_unique<SimulationStrategy>())
 {
     srand((unsigned)time(nullptr));
 }
 
-DataProvider::~DataProvider()
-{
-    if (logFile.is_open())
-        logFile.close();
-}
+DataProvider::~DataProvider() = default;
 
 DataProvider* DataProvider::getInstance()
 {
@@ -27,6 +27,18 @@ DataProvider* DataProvider::getInstance()
 void DataProvider::setSource(DataSource src)
 {
     source = src;
+    switch (src)
+    {
+    case DataSource::SIMULATION:
+        strategy = std::make_unique<SimulationStrategy>();
+        break;
+    case DataSource::MANUAL:
+        strategy = std::make_unique<ManualStrategy>();
+        break;
+    case DataSource::LOG_FILE:
+        strategy = std::make_unique<LogFileStrategy>();
+        break;
+    }
     std::cout << "Источник измерений: " << getSourceName() << "\n";
 }
 
@@ -37,6 +49,9 @@ DataSource DataProvider::getSource() const
 
 std::string DataProvider::getSourceName() const
 {
+    if (strategy)
+        return strategy->name();
+
     switch (source)
     {
     case DataSource::SIMULATION:
@@ -51,7 +66,7 @@ std::string DataProvider::getSourceName() const
 
 void DataProvider::setSimMode(bool isSim)
 {
-    source = isSim ? DataSource::SIMULATION : DataSource::LOG_FILE;
+    setSource(isSim ? DataSource::SIMULATION : DataSource::LOG_FILE);
     if (isSim)
         std::cout << "Активен режим случайной симуляции\n";
     else
@@ -60,11 +75,10 @@ void DataProvider::setSimMode(bool isSim)
 
 bool DataProvider::openLogFile(const std::string& path)
 {
-    if (logFile.is_open())
-        logFile.close();
-    logFile.clear();
-    logFile.open(path);
-    if (!logFile.is_open())
+    if (source != DataSource::LOG_FILE || !strategy)
+        setSource(DataSource::LOG_FILE);
+
+    if (!strategy->open(path))
     {
         std::cout << "Ошибка открытия журнала\n";
         return false;
@@ -74,35 +88,19 @@ bool DataProvider::openLogFile(const std::string& path)
 
 void DataProvider::closeLogFile()
 {
-    if (logFile.is_open())
-        logFile.close();
-    logFile.clear();
+    if (strategy)
+        strategy->close();
 }
 
 bool DataProvider::tryGetNextValue(double& out)
 {
-    if (source == DataSource::SIMULATION)
-    {
-        // Случайное значение в диапазоне 0.0 ... 99.9
-        out = (rand() % 1000) / 10.0;
-        history.push_back(out);
-        return true;
-    }
+    if (!strategy)
+        return false;
+    if (!strategy->next(out))
+        return false;
 
-    if (source == DataSource::LOG_FILE)
-    {
-        if (!logFile.is_open())
-            return false;
-        double val;
-        if (!(logFile >> val))
-            return false;
-        out = val;
-        history.push_back(out);
-        return true;
-    }
-
-    // MANUAL: значение берётся из датчика (задано через пункт меню 2)
-    return false;
+    history.push_back(out);
+    return true;
 }
 
 double DataProvider::getNextValue()
@@ -119,13 +117,44 @@ void DataProvider::addManualValue(double val)
     std::cout << "Ручное значение сохранено в историю: " << val << "\n";
 }
 
+void DataProvider::addManualMeasurement(double val, const std::string& sensorName,
+                                        const std::string& unit)
+{
+    history.push_back(val);
+    measurements.push_back(MeasurementRecord{sensorName, unit, val, std::time(nullptr)});
+    std::cout << "Ручное значение сохранено в историю: " << val << "\n";
+}
+
+void DataProvider::addMeasurement(const std::string& sensorName,
+                                  const std::string& unit, double val)
+{
+    measurements.push_back(MeasurementRecord{sensorName, unit, val, std::time(nullptr)});
+}
+
 const std::vector<double>& DataProvider::getHistory() const
 {
     return history;
 }
 
+const std::vector<MeasurementRecord>& DataProvider::getMeasurements() const
+{
+    return measurements;
+}
+
+std::vector<MeasurementRecord> DataProvider::getMeasurementsSince(std::time_t from) const
+{
+    if (from <= 0)
+        return measurements;
+
+    std::vector<MeasurementRecord> result;
+    std::copy_if(measurements.begin(), measurements.end(), std::back_inserter(result),
+                 [from](const MeasurementRecord& r) { return r.timestamp >= from; });
+    return result;
+}
+
 void DataProvider::clearHistory()
 {
     history.clear();
+    measurements.clear();
     std::cout << "История измерений очищена\n";
 }

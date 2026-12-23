@@ -14,13 +14,10 @@
 class PressureSensor : public Sensor
 {
 public:
-    /**
-     * @brief Конструктор датчика давления.
-     * @param name_ Название датчика из конфигурации
-     * @param low Нижняя граница диапазона
-     * @param high Верхняя граница диапазона
-     */
     PressureSensor(std::string name_, double low, double high);
+
+    PressureSensor(std::string name_, double lowAlarm, double lowWarning,
+                   double highWarning, double highAlarm, std::string unit_);
 
     /// @copydoc Sensor::setTestValue
     void setTestValue(double v) override;

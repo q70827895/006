@@ -1,16 +1,19 @@
 /**
  * @file DataProvider.h
- * @brief Источник измерений (Singleton): симуляция, ручной ввод, журнал.
+ * @brief Источник измерений (Singleton + Strategy): симуляция, ручной ввод, журнал.
  */
 #ifndef DATAPROVIDER_H
 #define DATAPROVIDER_H
 
-#include <fstream>
+#include <ctime>
+#include <memory>
 #include <string>
 #include <vector>
 
+class DataSourceStrategy;
+
 /**
- * @brief Источник измерений.
+ * @brief Доступный источник измерений.
  */
 enum class DataSource
 {
@@ -20,21 +23,31 @@ enum class DataSource
 };
 
 /**
+ * @brief Запись одного измерения с привязкой к датчику и времени.
+ */
+struct MeasurementRecord
+{
+    std::string sensorName; ///< Название датчика
+    std::string unit;       ///< Единица измерения
+    double value;           ///< Значение
+    std::time_t timestamp;  ///< Момент получения значения
+};
+
+/**
  * @brief Класс-одиночка (Singleton), поставляющий значения параметров.
  *
- * В зависимости от выбранного источника (DataSource) выдаёт:
- * - случайные значения (режим симуляции);
- * - значения, заданные оператором вручную;
- * - числа из файла журнала (по одному на строку).
- * Все полученные значения накапливаются в истории измерений.
+ * Внутри используется паттерн Strategy: конкретная стратегия определяет,
+ * откуда берётся очередное значение. Все значения накапливаются в истории,
+ * а структурированные измерения — в отдельном журнале MeasurementRecord.
  */
 class DataProvider
 {
 private:
-    static DataProvider* instance; ///< Единственный экземпляр
-    DataSource source;             ///< Текущий источник измерений
-    std::ifstream logFile;         ///< Открытый файл журнала (для LOG_FILE)
-    std::vector<double> history;   ///< История измерений
+    static DataProvider* instance;               ///< Единственный экземпляр
+    DataSource source;                           ///< Текущий источник измерений
+    std::unique_ptr<DataSourceStrategy> strategy;///< Текущая стратегия (Strategy)
+    std::vector<double> history;                 ///< История значений (совместимость)
+    std::vector<MeasurementRecord> measurements; ///< История измерений с датчиками и временем
 
     DataProvider();
 
@@ -94,15 +107,41 @@ public:
     double getNextValue();
 
     /**
-     * @brief Сохранить значение, введённое вручную, в историю.
+     * @brief Сохранить значение, введённое вручную, в историю (совместимость).
      * @param val Значение
      */
     void addManualValue(double val);
 
-    /// @return История измерений
+    /**
+     * @brief Сохранить ручное значение как структурированное измерение датчика.
+     * @param val Значение
+     * @param sensorName Название датчика
+     * @param unit Единица измерения
+     */
+    void addManualMeasurement(double val, const std::string& sensorName,
+                              const std::string& unit);
+
+    /**
+     * @brief Добавить структурированное измерение (без дублирования в history).
+     * @param sensorName Название датчика
+     * @param unit Единица измерения
+     * @param val Значение
+     */
+    void addMeasurement(const std::string& sensorName, const std::string& unit, double val);
+
+    /// @return История измерений (только значения)
     const std::vector<double>& getHistory() const;
 
-    /// @brief Очистить историю измерений
+    /// @return Структурированная история измерений
+    const std::vector<MeasurementRecord>& getMeasurements() const;
+
+    /**
+     * @brief Получить измерения не раньше заданного момента времени.
+     * @param from Нижняя граница времени (0 — без ограничения)
+     */
+    std::vector<MeasurementRecord> getMeasurementsSince(std::time_t from) const;
+
+    /// @brief Очистить историю значений и структурированных измерений
     void clearHistory();
 };
 

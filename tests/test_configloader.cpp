@@ -8,6 +8,7 @@
 #include "DewPointSensor.h"
 #include <filesystem>
 #include <fstream>
+#include <cmath>
 #include <string>
 #include <vector>
 
@@ -110,4 +111,41 @@ TEST_F(ConfigLoaderTest, MissingFileReturnsFalse)
     std::vector<Sensor*> list;
     EXPECT_FALSE(loader.loadFromFile("no_such_config_98765.txt", list));
     EXPECT_TRUE(list.empty());
+}
+
+TEST_F(ConfigLoaderTest, LoadsSixColumnConfigWithUnitsAndRealThresholds)
+{
+    writeConfig(
+        "\xEF\xBB\xBF# comment line\n"
+        "Давление,МПа,0.5,0.6,0.8,0.9\n"
+        "Температура,°C,-,-,90,110\n"
+        "Расход,м³/мин,-,-,-,-\n");
+
+    ConfigLoader loader;
+    std::vector<Sensor*> list;
+    ASSERT_TRUE(loader.loadFromFile(cfgPath.string(), list));
+    ASSERT_EQ(list.size(), 3u);
+
+    EXPECT_EQ(list[0]->getUnit(), "МПа");
+    EXPECT_DOUBLE_EQ(list[0]->getLowerAlarm(), 0.5);
+    EXPECT_DOUBLE_EQ(list[0]->getLowerWarning(), 0.6);
+    EXPECT_DOUBLE_EQ(list[0]->getUpperWarning(), 0.8);
+    EXPECT_DOUBLE_EQ(list[0]->getUpperAlarm(), 0.9);
+
+    list[0]->setTestValue(0.85);
+    EXPECT_EQ(list[0]->evaluateState(), AlarmLevel::WARNING);
+    list[0]->setTestValue(0.95);
+    EXPECT_EQ(list[0]->evaluateState(), AlarmLevel::ALARM);
+
+    EXPECT_EQ(list[1]->getUnit(), "°C");
+    EXPECT_DOUBLE_EQ(list[1]->getUpperWarning(), 90.0);
+    EXPECT_DOUBLE_EQ(list[1]->getUpperAlarm(), 110.0);
+    EXPECT_TRUE(std::isinf(list[1]->getLowerAlarm()));
+
+    // Для расхода пороги не заданы — любое значение остаётся нормой.
+    list[2]->setTestValue(123.0);
+    EXPECT_EQ(list[2]->evaluateState(), AlarmLevel::NORMAL);
+
+    for (Sensor* s : list)
+        delete s;
 }

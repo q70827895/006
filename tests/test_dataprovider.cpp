@@ -133,3 +133,20 @@ TEST_F(DataProviderTest, SwitchingSourceChangesMode)
     dp->setSimMode(false);
     EXPECT_EQ(dp->getSource(), DataSource::LOG_FILE);
 }
+
+TEST_F(DataProviderTest, ManualMeasurementStoresNameUnitAndTimestamp)
+{
+    dp->addManualMeasurement(12.5, "Расход", "м³/мин");
+
+    ASSERT_EQ(dp->getHistory().size(), 1u);
+    EXPECT_DOUBLE_EQ(dp->getHistory()[0], 12.5);
+    ASSERT_EQ(dp->getMeasurements().size(), 1u);
+    EXPECT_EQ(dp->getMeasurements()[0].sensorName, "Расход");
+    EXPECT_EQ(dp->getMeasurements()[0].unit, "м³/мин");
+    EXPECT_DOUBLE_EQ(dp->getMeasurements()[0].value, 12.5);
+    EXPECT_GT(dp->getMeasurements()[0].timestamp, 0);
+
+    const std::time_t future = dp->getMeasurements()[0].timestamp + 1000;
+    EXPECT_TRUE(dp->getMeasurementsSince(future).empty());
+    EXPECT_EQ(dp->getMeasurementsSince(0).size(), 1u);
+}

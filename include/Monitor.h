@@ -14,17 +14,18 @@ class Subscriber;
 /**
  * @brief Ядро системы мониторинга.
  *
- * Хранит список датчиков, наблюдателей (аварийные уведомления, паттерн
- * Observer) и подписчиков на события (журнал). Метод checkAllSensor()
- * получает значения из DataProvider и проверяет пороги.
+ * Хранит список датчиков, наблюдателей (аварийные и предупредительные
+ * уведомления, паттерн Observer) и подписчиков на события (журнал).
+ * Состояние датчика определяется объектом SensorState (паттерн State).
  */
 class Monitor
 {
 private:
     std::vector<Sensor*> sensorList;            ///< Датчики установки
-    std::vector<Observer*> observers;           ///< Наблюдатели аварий (экран и т.п.)
+    std::vector<Observer*> observers;           ///< Наблюдатели состояний (экран и т.п.)
     std::vector<Subscriber*> eventSubscribers;  ///< Подписчики на события (журнал и др.)
     std::vector<double> m_history;              ///< (резерв) история измерений
+    std::vector<std::string> m_events;          ///< История событий для отчёта
 
 public:
     Monitor();
@@ -36,7 +37,7 @@ public:
     void addSensor(Sensor* s);
 
     /**
-     * @brief Зарегистрировать наблюдателя аварийных событий.
+     * @brief Зарегистрировать наблюдателя состояний.
      * @param obs Наблюдатель
      */
     void addObserver(Observer* obs);
@@ -52,13 +53,13 @@ public:
      *
      * В режимах SIMULATION и LOG_FILE значения берутся из DataProvider,
      * в режиме MANUAL используются значения, заданные через меню оператора.
+     * Состояние определяется как НОРМА / ПРЕДУПРЕЖДЕНИЕ / АВАРИЯ.
      * Результат по каждому датчику выводится в консоль и в журнал.
-     * При выходе за порог уведомляются наблюдатели (onAlarm).
      */
     void checkAllSensor();
 
     /**
-     * @brief Отправить текстовое событие всем подписчикам.
+     * @brief Отправить текстовое событие всем подписчикам и сохранить его.
      * @param message Текст события
      */
     void logEvent(const std::string& message);
@@ -75,6 +76,9 @@ public:
 
     /// @return Копия (резервного) массива истории измерений
     std::vector<double> getHistoryData() const;
+
+    /// @return Накопленные текстовые события монитора
+    const std::vector<std::string>& getEvents() const;
 };
 
 #endif

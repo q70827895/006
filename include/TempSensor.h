@@ -13,14 +13,14 @@
 class TempSensor : public Sensor
 {
 public:
-    /**
-     * @brief Конструктор датчика температуры.
-     * @param name_ Название датчика из конфигурации
-     * @param low Нижняя граница диапазона
-     * @param high Верхняя граница диапазона
-     */
     TempSensor(std::string name_, double low, double high)
         : Sensor(name_, low, high)
+    {
+    }
+
+    TempSensor(std::string name_, double lowAlarm, double lowWarning,
+               double highWarning, double highAlarm, std::string unit_)
+        : Sensor(name_, lowAlarm, lowWarning, highWarning, highAlarm, unit_)
     {
     }
 };

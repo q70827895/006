@@ -4,6 +4,7 @@
  */
 #ifndef DEWPOINTSENSOR_H
 #define DEWPOINTSENSOR_H
+
 #include "Sensor.h"
 
 /**
@@ -12,14 +13,16 @@
 class DewPointSensor : public Sensor
 {
 public:
-    /**
-     * @brief Конструктор датчика точки росы.
-     * @param name_ Название датчика из конфигурации
-     * @param low Нижняя граница диапазона
-     * @param high Верхняя граница диапазона
-     */
     DewPointSensor(std::string name_, double low, double high)
-        : Sensor(name_, low, high) {
+        : Sensor(name_, low, high)
+    {
+    }
+
+    DewPointSensor(std::string name_, double lowAlarm, double lowWarning,
+                   double highWarning, double highAlarm, std::string unit_)
+        : Sensor(name_, lowAlarm, lowWarning, highWarning, highAlarm, unit_)
+    {
     }
 };
+
 #endif

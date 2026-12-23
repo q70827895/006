@@ -13,6 +13,7 @@ endif()
 add_library(compressor_core STATIC
     cpp/ConfigLoader.cpp
     cpp/ConsoleNotifier.cpp
+    cpp/DataSourceStrategy.cpp
     cpp/DataProvider.cpp
     cpp/DewPointSensor.cpp
     cpp/FlowSensor.cpp
@@ -22,6 +23,8 @@ add_library(compressor_core STATIC
     cpp/PressureSensor.cpp
     cpp/ReportGenerator.cpp
     cpp/Sensor.cpp
+    cpp/SensorFactory.cpp
+    cpp/SensorState.cpp
     cpp/StatCalculator.cpp
     cpp/TempSensor.cpp
     cpp/VibrationSensor.cpp

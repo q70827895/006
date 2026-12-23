@@ -5,6 +5,7 @@
 #include "Subscriber.h"
 #include "DataProvider.h"
 #include "TempSensor.h"
+#include "PressureSensor.h"
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
@@ -19,7 +20,9 @@ class RecordingObserver : public Observer
 {
 public:
     std::vector<Sensor*> alarms;
+    std::vector<Sensor*> warnings;
     void onAlarm(Sensor* s) override { alarms.push_back(s); }
+    void onWarning(Sensor* s) override { warnings.push_back(s); }
 };
 
 class RecordingSubscriber : public Subscriber
@@ -185,4 +188,44 @@ TEST_F(MonitorTest, LogFileModeAlarmTriggersObserver)
     ASSERT_EQ(observer.alarms.size(), 1u);
     EXPECT_EQ(observer.alarms[0], &a);
     EXPECT_TRUE(subscriber.contains("АВАРИЯ"));
+}
+
+TEST_F(MonitorTest, WarningStateNotifiesObserverAndLogsWarning)
+{
+    TempSensor s("Температура", 0.0, 0.0, 90.0, 110.0, "°C");
+    s.setTestValue(95.0);
+    monitor.addSensor(&s);
+
+    monitor.checkAllSensor();
+
+    EXPECT_TRUE(observer.alarms.empty());
+    ASSERT_EQ(observer.warnings.size(), 1u);
+    EXPECT_EQ(observer.warnings[0], &s);
+    EXPECT_TRUE(subscriber.contains("ПРЕДУПРЕЖДЕНИЕ"));
+    EXPECT_EQ(s.evaluateState(), AlarmLevel::WARNING);
+
+    s.setTestValue(120.0);
+    monitor.checkAllSensor();
+    EXPECT_EQ(observer.alarms.size(), 1u);
+    EXPECT_TRUE(subscriber.contains("АВАРИЯ"));
+    EXPECT_FALSE(monitor.getEvents().empty());
+}
+
+TEST_F(MonitorTest, SimulationStoresStructuredMeasurementsWithUnits)
+{
+    dp->setSource(DataSource::SIMULATION);
+
+    TempSensor t("Температура", 0.0, 0.0, 90.0, 110.0, "°C");
+    PressureSensor p("Давление", 0.5, 0.6, 0.8, 0.9, "МПа");
+    monitor.addSensor(&t);
+    monitor.addSensor(&p);
+
+    monitor.checkAllSensor();
+
+    ASSERT_EQ(dp->getMeasurements().size(), 2u);
+    EXPECT_EQ(dp->getMeasurements()[0].sensorName, "Температура");
+    EXPECT_EQ(dp->getMeasurements()[0].unit, "°C");
+    EXPECT_EQ(dp->getMeasurements()[1].sensorName, "Давление");
+    EXPECT_EQ(dp->getMeasurements()[1].unit, "МПа");
+    EXPECT_GT(dp->getMeasurements()[0].timestamp, 0);
 }
