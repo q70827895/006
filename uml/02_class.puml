@@ -204,6 +204,7 @@ Monitor "1" o--> "*" Sensor : sensorList
 Monitor "1" o--> "*" Observer : observers
 Monitor "1" o--> "*" Subscriber : eventSubscribers
 Monitor ..> SensorState : notifyObservers()
+SensorState ..> Observer : notify()
 Monitor ..> DataProvider : получает значения
 
 DataProvider --> DataSource
