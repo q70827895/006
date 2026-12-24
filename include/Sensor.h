@@ -6,6 +6,7 @@
 #define SENSOR_H
 
 #include <string>
+#include <utility>
 #include "SensorState.h"
 
 /**
@@ -26,6 +27,8 @@ protected:
     double upperThreshold;               ///< Верхний аварийный порог
     double lowerWarningThreshold;        ///< Нижний предупредительный порог
     double upperWarningThreshold;        ///< Верхний предупредительный порог
+    double nominalLo_ = 0.0;              ///< Нижняя граница рабочего диапазона симуляции
+    double nominalHi_ = 99.9;             ///< Верхняя граница рабочего диапазона симуляции
 
 public:
     /**
@@ -91,6 +94,15 @@ public:
 
     /// @return Верхний аварийный порог (псевдоним getUpper)
     double getUpperThreshold() const { return upperThreshold; }
+
+    /**
+     * @brief Рабочий диапазон для имитации измерений (минимальное, максимальное).
+     * @return Пара (нижняя, верхняя) границы номинального диапазона
+     */
+    virtual std::pair<double, double> nominalRange() const
+    {
+        return {nominalLo_, nominalHi_};
+    }
 
     /**
      * @brief Определить трёхуровневое состояние по текущему значению.

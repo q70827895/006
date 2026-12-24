@@ -12,6 +12,7 @@ class Sensor;
 class Observer;
 class Subscriber;
 class SensorState;
+class Compressor;
 
 /**
  * @brief Ядро системы мониторинга.
@@ -24,6 +25,7 @@ class Monitor
 {
 private:
     std::vector<Sensor*> sensorList;            ///< Датчики установки
+    std::vector<Compressor*> compressors_;      ///< Компрессоры установки
     std::vector<Observer*> observers;           ///< Наблюдатели состояний (экран и т.п.)
     std::vector<Subscriber*> eventSubscribers;  ///< Подписчики на события (журнал и др.)
     std::vector<std::string> m_events;          ///< История событий для отчёта
@@ -56,6 +58,20 @@ public:
 
     /// @brief Очистить список датчиков (сами объекты не удаляются)
     void clearSensors();
+
+    /**
+     * @brief Добавить компрессор в список монитора.
+     * @param c Компрессор (владение не передаётся)
+     */
+    void addCompressor(Compressor* c);
+
+    /// @brief Число зарегистрированных компрессоров
+    int getCompressorCount() const;
+
+    /**
+     * @brief Опросить компрессоры: имитировать состояние и записать переходы в события.
+     */
+    void checkCompressors();
 
     /**
      * @brief Зарегистрировать наблюдателя состояний.

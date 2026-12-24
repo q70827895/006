@@ -1,4 +1,5 @@
 ﻿#include "Operator.h"
+#include "Compressor.h"
 #include "ConfigLoader.h"
 #include "DataProvider.h"
 #include "Monitor.h"
@@ -8,6 +9,7 @@
 #include <ctime>
 #include <iostream>
 #include <limits>
+#include <memory>
 
 namespace
 {
@@ -47,6 +49,14 @@ Operator::Operator(Monitor* m)
       m_intervalMinutes(1.0),
       m_periodMinutes(0.0)
 {
+    // Два компрессора установки (вариант 6); их состояние опрашивает монитор.
+    m_compressors.emplace_back(std::make_unique<Compressor>("№1", "Компрессор-1"));
+    m_compressors.emplace_back(std::make_unique<Compressor>("№2", "Компрессор-2"));
+    for (const auto& c : m_compressors)
+    {
+        if (m_monitor)
+            m_monitor->addCompressor(c.get());
+    }
 }
 
 Operator::~Operator() = default;

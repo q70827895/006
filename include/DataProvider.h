@@ -17,7 +17,7 @@ class DataSourceStrategy;
  */
 enum class DataSource
 {
-    SIMULATION, ///< Генератор псевдослучайных значений (0.0 ... 99.9)
+    SIMULATION, ///< Генератор псевдослучайных значений в рабочем диапазоне датчика
     MANUAL,     ///< Значения, введённые вручную (пункт меню 2)
     LOG_FILE    ///< Чтение значений из файла журнала (journal.txt)
 };
@@ -96,7 +96,7 @@ public:
      * @return true, если значение получено; false — для MANUAL, при
      *         закрытом файле или исчерпании журнала
      */
-    bool tryGetNextValue(double& out);
+    bool tryGetNextValue(double& out, double lo = 0.0, double hi = 99.9);
 
     /**
      * @brief Старая обёртка над tryGetNextValue().

@@ -12,6 +12,7 @@
 class Monitor;
 class Sensor;
 class DataProvider;
+class Compressor;
 
 /**
  * @brief Меню оператора: загрузка конфигурации, ввод значений, проверка
@@ -22,7 +23,8 @@ class Operator
 private:
     Monitor* m_monitor;                                  ///< Монитор установки
     DataProvider* m_dataProvider;                        ///< Источник измерений (Singleton)
-    std::vector<std::unique_ptr<Sensor>> m_ownedSensors; ///< Датчики, созданные из конфигурации
+    std::vector<std::unique_ptr<Sensor>> m_ownedSensors;  ///< Датчики, созданные из конфигурации
+    std::vector<std::unique_ptr<Compressor>> m_compressors; ///< Компрессоры установки
     double m_intervalMinutes;                            ///< Шаг дискретизации для расчётов
     double m_periodMinutes;                              ///< Глубина периода (0 — вся история)
 

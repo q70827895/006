@@ -12,7 +12,7 @@
 
 - **传感器配置**：从 `sensor_config.txt` 读取传感器名称、计量单位、预警阈值和故障阈值，支持温度、压力、流量、振动、露点五种传感器；同时兼容旧的 `名称,下限,上限` 三列格式。
 - **三种数据源**（`DataProvider` 单例 + Strategy 策略）：
-  - `SIMULATION`：以 0.1 为步长生成 0.0–99.9 的伪随机值；
+  - `SIMULATION`：按各传感器的物理工作区间生成均匀分布的伪随机值（压力 0.45–0.95 МПа、温度 70–115 °C、露点 -10–12 °C、振动 3.0–7.5 мм/с、流量 5–12 м³/мин）；
   - `MANUAL`：使用操作员手动输入的测试值；
   - `LOG_FILE`：按顺序读取 `journal.txt` 中的数值，读完即停止检查。
 - **三级阈值监控**：`Sensor` 保存四个阈值（下故障、下预警、上预警、上故障），`Monitor` 输出 `НОРМА` / `ПРЕДУПРЕЖДЕНИЕ` / `АВАРИЯ` 三态并通知观察者。
@@ -23,7 +23,7 @@
 - **派生指标**：对带传感器名、单位和时间戳的测量历史按时间区间统计，计算平均产气量（м³/мин）、积分流量/压缩空气产量（м³）、运行时间（ч）、能耗（кВт·ч）和能耗强度（кВт·ч/м³）。
 - **完整报告**：生成 `report.txt`，包含区间统计、派生指标以及压缩机事件。
 - **控制台菜单**：查看传感器、设置测试值、检查阈值、加载配置、选择数据源、计算派生指标和生成报告七项功能。
-- **工程化支持**：CMake 构建、41 个 GoogleTest 用例、Doxygen 文档、7 张 UML 图。
+- **工程化支持**：CMake 构建、45 个 GoogleTest 用例、Doxygen 文档、7 张 UML 图。
 
 ---
 
@@ -38,7 +38,7 @@
 ├── journal.txt              LOG_FILE 模式示例数据（每行一个数值）
 ├── include/                 类声明与接口
 ├── cpp/                     类实现与程序入口
-├── tests/                   GoogleTest 测试（6 组，共 41 个用例）
+├── tests/                   GoogleTest 测试（7 组，共 45 个用例）
 ├── uml/                     PlantUML 源文件及 7 张渲染图
 └── README.md
 ```
@@ -49,7 +49,8 @@
 |---|---|
 | `Sensor` / `SensorState` | 传感器基类；保存四个阈值和单位，通过 State 对象区分正常、预警、故障三态 |
 | `SensorFactory` | Factory Method：按配置名称集中创建五种传感器，并解析默认单位 |
-| `TempSensor`、`PressureSensor`、`FlowSensor`、`VibrationSensor`、`DewPointSensor` | 五种具体传感器；`PressureSensor` 显式重写基类方法 |
+| `TempSensor`、`PressureSensor`、`FlowSensor`、`VibrationSensor`、`DewPointSensor` | 五种具体传感器；仅定义参数含义与工作区间，阈值与判定逻辑继承自 `Sensor` |
+| `Compressor` | 压缩机实体：运行/停止/报警三态，状态转换写入事件日志与报告 |
 | `ConfigLoader` | 读取带单位和四阈值的配置，兼容旧三列格式、BOM、注释行 |
 | `Monitor` | 保存传感器、观察者与订阅者，执行三态阈值检查并分发预警/故障事件 |
 | `DataSourceStrategy` | Strategy：`SimulationStrategy`、`ManualStrategy`、`LogFileStrategy` |
@@ -174,7 +175,7 @@ out\build\x64-debug\compressor_app.exe
 
 ## 测试
 
-测试框架为 GoogleTest v1.15.2，共 6 组 41 个用例：
+测试框架为 GoogleTest v1.15.2，共 7 组 45 个用例：
 
 | 测试文件 | 用例数 | 覆盖内容 |
 |---|---:|---|
@@ -184,7 +185,8 @@ out\build\x64-debug\compressor_app.exe
 | `tests/test_monitor.cpp` | 9 | 三态检查、观察者通知、各数据源联动 |
 | `tests/test_configloader.cpp` | 5 | 旧/新配置格式、单位、阈值与容错 |
 | `tests/test_report_logger.cpp` | 5 | 统计报告、完整报告与日志时间戳 |
-| **合计** | **41** | |
+| `tests/test_compressor.cpp` | 4 | 压缩机三态、状态命名、事件写入监控日志 |
+| **合计** | **45** | |
 
 运行方式：
 
@@ -251,10 +253,9 @@ cmake --build out\build\x64-debug --target docs
 
 ## 已知限制与后续改进
 
-- 方案 6 中的专门事件（过滤器堵塞、安全阀动作、压缩机故障等）尚未单独建模，当前通过参数阈值状态和事件日志体现。
+- 压缩机状态（运行/停止/报警）已由 `Compressor` 建模并纳入事件日志与报告；过滤器堵塞、安全阀动作仍作为后续可扩展的独立事件来源，当前由参数阈值状态与事件日志体现。
 - 优化后已解决：重复加载配置不再重复添加传感器（`Monitor::addSensor` 按名称去重，`Operator` 重新加载时替换旧传感器）；未使用的 `Monitor::m_history`、`Operator::m_sensorList`、`monitorPtr` 已删除；空闲的 `ConsoleNotifier.cpp` 已移除（观察者为纯头文件实现）。
 - 接口文件已更名为 `Observer.h`，`Obsever.h` 仅作为兼容转发保留。
-- `uml/` 中的图与课程报告文档仍需按本次新增的三态阈值、五种模式和派生指标同步更新。
 
 ---
 

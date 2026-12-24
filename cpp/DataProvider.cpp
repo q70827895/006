@@ -87,9 +87,9 @@ void DataProvider::closeLogFile()
         strategy->close();
 }
 
-bool DataProvider::tryGetNextValue(double& out)
+bool DataProvider::tryGetNextValue(double& out, double lo, double hi)
 {
-    if (!strategy || !strategy->next(out))
+    if (!strategy || !strategy->next(out, lo, hi))
         return false;
 
     history.push_back(out);

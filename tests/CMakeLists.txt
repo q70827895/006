@@ -19,6 +19,7 @@ add_executable(compressor_tests
     test_monitor.cpp
     test_configloader.cpp
     test_report_logger.cpp
+    test_compressor.cpp
 )
 
 # GTest::gtest (без gtest_main): собственная main() с переключением консоли в UTF-8

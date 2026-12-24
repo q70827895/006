@@ -19,9 +19,11 @@ public:
     /**
      * @brief Получить следующее значение.
      * @param[out] out Значение
+     * @param lo Нижняя граница рабочего диапазона (для симуляции)
+     * @param hi Верхняя граница рабочего диапазона (для симуляции)
      * @return true при успехе
      */
-    virtual bool next(double& out) = 0;
+    virtual bool next(double& out, double lo, double hi) = 0;
 
     /// @return Название стратегии
     virtual std::string name() const = 0;
@@ -33,11 +35,11 @@ public:
     virtual void close() {}
 };
 
-/// @brief Псевдослучайная симуляция значений в диапазоне [0.0, 99.9].
+/// @brief Псевдослучайная симуляция значений в заданном рабочем диапазоне.
 class SimulationStrategy : public DataSourceStrategy
 {
 public:
-    bool next(double& out) override;
+    bool next(double& out, double lo, double hi) override;
     std::string name() const override;
 };
 
@@ -45,7 +47,7 @@ public:
 class ManualStrategy : public DataSourceStrategy
 {
 public:
-    bool next(double& out) override;
+    bool next(double& out, double lo, double hi) override;
     std::string name() const override;
 };
 
@@ -55,7 +57,7 @@ class LogFileStrategy : public DataSourceStrategy
 private:
     std::ifstream m_file; ///< Файл журнала
 public:
-    bool next(double& out) override;
+    bool next(double& out, double lo, double hi) override;
     std::string name() const override;
     bool open(const std::string& path) override;
     void close() override;

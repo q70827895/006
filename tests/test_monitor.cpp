@@ -140,7 +140,7 @@ TEST_F(MonitorTest, SimulationModeTakesValuesFromProvider)
     dp->setSource(DataSource::SIMULATION);
 
     TempSensor a("Температура", 0.0, 100.0);
-    TempSensor b("Давление", 0.0, 100.0);
+    PressureSensor b("Давление", 0.5, 0.9);
     monitor.addSensor(&a);
     monitor.addSensor(&b);
 
@@ -148,10 +148,12 @@ TEST_F(MonitorTest, SimulationModeTakesValuesFromProvider)
 
     // Два датчика -> два значения в истории DataProvider
     EXPECT_EQ(dp->getHistory().size(), 2u);
-    EXPECT_GE(a.getValue(), 0.0);
-    EXPECT_LT(a.getValue(), 100.0);
-    EXPECT_GE(b.getValue(), 0.0);
-    EXPECT_LT(b.getValue(), 100.0);
+    const auto ra = a.nominalRange();
+    EXPECT_GE(a.getValue(), ra.first);
+    EXPECT_LE(a.getValue(), ra.second);
+    const auto rb = b.nominalRange();
+    EXPECT_GE(b.getValue(), rb.first);
+    EXPECT_LE(b.getValue(), rb.second);
 
     // начало проверки + 2 датчика + конец
     EXPECT_EQ(subscriber.messages.size(), 4u);

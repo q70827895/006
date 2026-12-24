@@ -11,6 +11,7 @@ endif()
 
 # Ядро приложения (всё, кроме main.cpp): используется и приложением, и тестами
 add_library(compressor_core STATIC
+    cpp/Compressor.cpp
     cpp/ConfigLoader.cpp
     cpp/DataSourceStrategy.cpp
     cpp/DataProvider.cpp

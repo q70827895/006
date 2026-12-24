@@ -16,9 +16,11 @@ std::mt19937& simulationEngine()
 }
 } // namespace
 
-bool SimulationStrategy::next(double& out)
+bool SimulationStrategy::next(double& out, double lo, double hi)
 {
-    static std::uniform_real_distribution<double> distribution(0.0, 99.9);
+    const double low = (lo < hi) ? lo : hi;
+    const double high = (lo < hi) ? hi : lo;
+    std::uniform_real_distribution<double> distribution(low, high);
     out = distribution(simulationEngine());
     return true;
 }
@@ -28,7 +30,7 @@ std::string SimulationStrategy::name() const
     return "симуляция (случайные значения)";
 }
 
-bool ManualStrategy::next(double&)
+bool ManualStrategy::next(double&, double, double)
 {
     return false;
 }
@@ -38,7 +40,7 @@ std::string ManualStrategy::name() const
     return "ручной ввод (меню, пункт 2)";
 }
 
-bool LogFileStrategy::next(double& out)
+bool LogFileStrategy::next(double& out, double, double)
 {
     if (!m_file.is_open())
         return false;

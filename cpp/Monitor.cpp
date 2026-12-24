@@ -1,4 +1,5 @@
 ﻿#include "Monitor.h"
+#include "Compressor.h"
 #include "DataProvider.h"
 #include "Observer.h"
 #include "Sensor.h"
@@ -6,6 +7,7 @@
 #include "Subscriber.h"
 #include <algorithm>
 #include <iostream>
+#include <random>
 #include <sstream>
 
 Monitor::Monitor() = default;
@@ -25,6 +27,38 @@ void Monitor::addSensor(Sensor* s)
 void Monitor::clearSensors()
 {
     sensorList.clear();
+}
+
+void Monitor::addCompressor(Compressor* c)
+{
+    if (c)
+        compressors_.push_back(c);
+}
+
+int Monitor::getCompressorCount() const
+{
+    return static_cast<int>(compressors_.size());
+}
+
+void Monitor::checkCompressors()
+{
+    static std::mt19937 rng{std::random_device{}()};
+
+    for (Compressor* c : compressors_)
+    {
+        if (!c)
+            continue;
+
+        c->sample(rng);
+        std::ostringstream line;
+        line << "Компрессор " << c->getId() << " (" << c->getName() << "): "
+             << c->stateNameRu() << " (" << c->stateNameCn() << ")";
+
+        // Состояние компрессора фиксируем как событие при каждом опросе,
+        // как и значения датчиков; подписчики (журнал, экран) получают строку.
+        logEvent(line.str());
+        std::cout << line.str() << "\n";
+    }
 }
 
 void Monitor::addObserver(Observer* obs)
@@ -65,7 +99,8 @@ bool Monitor::checkSensor(Sensor* s)
     if (dp->getSource() != DataSource::MANUAL)
     {
         double nextValue = 0.0;
-        if (!dp->tryGetNextValue(nextValue))
+        const auto range = s->nominalRange();
+        if (!dp->tryGetNextValue(nextValue, range.first, range.second))
         {
             const std::string msg =
                 "Источник измерений не дал значения (журнал пуст или закончился), "
@@ -115,6 +150,8 @@ void Monitor::checkAllSensor()
         if (!checkSensor(s))
             break; // источник исчерпан — дальше опрашивать нечего
     }
+
+    checkCompressors();
 
     std::cout << "=== Проверка завершена ===\n";
     logEvent("=== Проверка завершена ===");
